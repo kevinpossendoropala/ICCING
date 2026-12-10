@@ -114,6 +114,19 @@ check the new outputs and then update the reference:
 build-dev/tests/iccing_check snapshot build-dev/tests/example/run1 tests/reference/example
 ```
 
+With CMake 3.21 or newer, `CMakePresets.json` gives the usual builds:
+
+| Preset | Build directory | Build |
+|---|---|---|
+| `release` | `build/` | Release, the build the simulation chain uses |
+| `dev` | `build-dev/` | Release with tests and warnings as errors |
+| `debug` | `build-debug/` | Debug (`-g -O0`) with tests |
+| `asan` | `build-asan/` | AddressSanitizer and UndefinedBehaviorSanitizer with tests |
+
+```bash
+cmake --preset dev && cmake --build --preset dev && ctest --preset dev
+```
+
 ## Parameters
 
 `build/iccing --print-defaults` writes every parameter at its default, with what it does, as a
