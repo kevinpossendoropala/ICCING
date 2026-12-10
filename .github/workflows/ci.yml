@@ -1,0 +1,61 @@
+# Builds ICCING with GCC and Clang, warnings as errors, and runs the tests; a third job runs
+# them under AddressSanitizer and UndefinedBehaviorSanitizer. See "Tests" in README.md.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.compiler }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: gcc
+            cxx: g++
+            packages: g++
+          - compiler: clang
+            cxx: clang++
+            packages: clang libomp-dev
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgsl-dev libgtest-dev ninja-build ${{ matrix.packages }}
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+          -DICCING_BUILD_TESTS=ON
+          -DICCING_WERROR=ON
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -j 4
+
+  sanitizers:
+    name: gcc, address and undefined sanitizers
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgsl-dev libgtest-dev ninja-build g++
+      - name: Configure
+        run: cmake --preset asan -G Ninja -DCMAKE_CXX_COMPILER=g++
+      - name: Build
+        run: cmake --build --preset asan
+      - name: Test
+        run: ctest --preset asan
