@@ -223,9 +223,9 @@ vector<vector<vector<double>>> Event::GetAllGlue()
   all_gluons.push_back(initializer);
   all_gluons.push_back(initializer);
 
-  for (int x = 0; x < initial_energy_backup.size(); x++)
+  for (int x = 0; x < (int)initial_energy_backup.size(); x++)
   {
-    for (int y = 0; y < initial_energy_backup[0].size(); y++)
+    for (int y = 0; y < (int)initial_energy_backup[0].size(); y++)
     {
     //  Get bounds of gluon using center point as defined by SampleEnergy
     //    Makes sure calculations are only done on points in initial_energy
@@ -266,9 +266,9 @@ vector<vector<double>> Event::GetAllQs()
 
   all_qs.resize(grid_points + 1, vector<double>(grid_points + 1, 0.));
 
-  for (int x = 0; x < t_b.size(); x++)
+  for (int x = 0; x < (int)t_b.size(); x++)
   {
-    for (int y = 0; y < t_b[0].size(); y++)
+    for (int y = 0; y < (int)t_b[0].size(); y++)
     {
     //  Get bounds of gluon using center point as defined by SampleEnergy
     //    Makes sure calculations are only done on points in initial_energy
@@ -364,9 +364,9 @@ Sample Event::SampleEnergy()
       //  so copy all energy left to density[0]
       if (total_initial_energy < e_thresh)
       {
-        for (int i = 0; i < initial_energy.size(); i++)
+        for (int i = 0; i < (int)initial_energy.size(); i++)
         {
-          for (int j = 0; j < initial_energy.size(); j++)
+          for (int j = 0; j < (int)initial_energy.size(); j++)
           {
 
             if (greens_evolution != 0)
@@ -418,7 +418,6 @@ bool Event::UpdateDensity(Quarks quark_density)
     int temp_x;
     int temp_y;
     double energy;
-    double original_energy;
 
     ofstream output;
     int total_points_gluon = 0;

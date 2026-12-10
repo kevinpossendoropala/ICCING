@@ -284,7 +284,7 @@ void GreensFunctions::SetupGreensFunctions()
 //##########################################################################################
 //
 //##########################################################################################
-double GreensFunctions::EVALUATE_GSL_INTERPOLATOR_2D(gsl_spline2d* Interpolator, double xValue, double yValue, gsl_interp_accel* xAccelerator, gsl_interp_accel* yAccelerator, double xMinValue, double xMaxValue, double yMinValue, double yMaxValue)
+double GreensFunctions::EVALUATE_GSL_INTERPOLATOR_2D(gsl_spline2d* Interpolator, double xValue, double yValue, gsl_interp_accel* xAccelerator, gsl_interp_accel* yAccelerator, double xMinValue, double xMaxValue, [[maybe_unused]] double yMinValue, double yMaxValue)
 {
   if (yValue > yMaxValue)
   {

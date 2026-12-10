@@ -104,8 +104,6 @@ void Mask::UniformMask()
   //  Initialize gluon distribution
   int ox = dist_rad;  //  x-value of gluon_dist center
   int oy = dist_rad;  //  y-value of gluon_dist center
-  double point;
-  double normalization = 0;
 
   //  Loop through only points in radius of gluon and set to 1
   for (int i = -dist_rad; i <= dist_rad; i++) //  This goes -radius to radius in x
@@ -186,9 +184,6 @@ void Mask::KernelMask()
   //  Initialize gluon distribution
   int ox = dist_rad;  //  x-value of gluon_dist center
   int oy = dist_rad;  //  y-value of gluon_dist center
-  double point;
-  double normalization = 0;
-//  cout << "test 1" << endl;
 
     for (int i = -dist_rad; i <= dist_rad; i++)  //  This goes -radius to radius in x
     {

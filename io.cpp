@@ -830,9 +830,9 @@ void IO::ConvertEvent(vector<vector<double>> &input, double &total)
   double max_entropy = 0.0;
 
   //  For each point in grid convert from entropy to energy
-  for (int i = 0; i < input.size(); i++)
+  for (int i = 0; i < (int)input.size(); i++)
   {
-    for (int j = 0; j < input[i].size(); j++)
+    for (int j = 0; j < (int)input[i].size(); j++)
     {
       //  If point is valued, do calculation
       if (input[i][j] > 0)
@@ -886,15 +886,15 @@ void IO::OutputFullDensityGrids(vector<vector<double>> &density_grid, string fil
   //******************************************************************************************
   //  Loop through density grids
   //******************************************************************************************
-  for (int i = 0; i < density_grid.size(); i++)
+  for (int i = 0; i < (int)density_grid.size(); i++)
   {
-    for (int j = 0; j < density_grid[0].size(); j++)
+    for (int j = 0; j < (int)density_grid[0].size(); j++)
     {
 
       output << density_grid[i][j];  //  Output value at grid point to file
 
       //  Test to see if at end of row
-      if (j == density_grid[0].size() - 1)
+      if (j == (int)density_grid[0].size() - 1)
       { output << endl;  }  //  If at end of row, go to next row
       else
       { output << " "; }  //  If not at end of row, add space
@@ -916,9 +916,9 @@ void IO::OutputSparseDensityGrids(vector<vector<double>> &density_grid, string f
 
   double x, y, value;
 
-  for (int i = 0; i < density_grid.size(); i++)
+  for (int i = 0; i < (int)density_grid.size(); i++)
   {
-    for (int j = 0; j < density_grid[0].size(); j++)
+    for (int j = 0; j < (int)density_grid[0].size(); j++)
     {
       if (density_grid[i][j] != 0)
       {
@@ -946,9 +946,9 @@ void IO::OutputSparseDensityGrids(vector<vector<vector<double>>> &density_grid, 
   output << current_event << " " << grid_step << " " << grid_step << " " << tot_energy << " " << -grid_max << " " << -grid_max << endl;
 
   double x, y;
-  for (int i = 0; i < density_grid[0].size(); i++)
+  for (int i = 0; i < (int)density_grid[0].size(); i++)
   {
-    for (int j = 0; j < density_grid[0][0].size(); j++)
+    for (int j = 0; j < (int)density_grid[0][0].size(); j++)
     {
       if (density_grid[0][i][j] != 0)
       {
@@ -983,7 +983,7 @@ void IO::OutputEccentricities(double total_entropy, vector<vector<double>> eccen
     output << current_event << " " << total_entropy << " ";
 
     //  Print magnitude and angle of eccentricities
-    for (int i = 0; i < eccentricities.size(); i++)
+    for (int i = 0; i < (int)eccentricities.size(); i++)
     {
       output << eccentricities[i][0] << " " << eccentricities[i][1] << " " << eccentricities[i][2] << " ";
     }
@@ -1005,7 +1005,7 @@ void IO::OutputEccentricities(double total_entropy, vector<vector<double>> eccen
     output_pos << current_event << " " << total_entropy << " ";
 
     //  Print magnitude and angle of eccentricities
-    for (int i = 0; i < eccentricities.size(); i++)
+    for (int i = 0; i < (int)eccentricities.size(); i++)
     {
       output_neg << eccentricities[i][0] << " " << eccentricities[i][1] << " " << eccentricities[i][2] << " ";
       output_pos << eccentricities[i][3] << " " << eccentricities[i][4] << " " << eccentricities[i][5] << " ";
@@ -1045,9 +1045,9 @@ void IO::OutputSparseCurrentGrids(vector<vector<vector<vector<double>>>> &curren
   output << current_event << " " << grid_step << " " << grid_step << " " << tot_energy << " " << -grid_max << " " << -grid_max << endl;
 
   double x, y;
-  for (int i = 0; i < density_grid[0].size(); i++)
+  for (int i = 0; i < (int)density_grid[0].size(); i++)
   {
-    for (int j = 0; j < density_grid[0][0].size(); j++)
+    for (int j = 0; j < (int)density_grid[0][0].size(); j++)
     {
       if (density_grid[0][i][j] != 0)
       {
@@ -1077,9 +1077,9 @@ void IO::OutputSparseGluonGrids(vector<vector<vector<double>>> density_grid, int
 
   double x, y, value, qs;
 
-  for (int i = 0; i < density_grid[0].size(); i++)
+  for (int i = 0; i < (int)density_grid[0].size(); i++)
   {
-    for (int j = 0; j < density_grid[0][0].size(); j++)
+    for (int j = 0; j < (int)density_grid[0][0].size(); j++)
     {
       if (density_grid[0][i][j] != 0)
       {
@@ -1239,7 +1239,7 @@ Event IO::ReadEvent(Event event_in)
       // This is where I want to preevolve the event energy density
 //      cout << "number of points " << event_in.valued_points.size() << endl;
 
-      for (int i = 0; i < event_in.valued_points.size(); i++)
+      for (int i = 0; i < (int)event_in.valued_points.size(); i++)
       {
 //        cout << "current point " << i << endl;
         int x = event_in.valued_points[i][0];

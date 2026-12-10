@@ -24,6 +24,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 option(ICCING_LTO "Enable link-time optimisation" OFF)
+option(ICCING_WERROR "Treat compiler warnings as errors (CI turns this on)" OFF)
 set(ICCING_ARCH "" CACHE STRING
     "Value for -march (e.g. native). Empty uses the compiler default, which keeps results independent of the node type.")
 
@@ -43,7 +44,8 @@ add_library(iccing_options INTERFACE)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   # Falling off the end of a non-void function is undefined behaviour and
   # breaks optimised builds: make it a hard error.
-  target_compile_options(iccing_options INTERFACE -Wall -Werror=return-type)
+  target_compile_options(iccing_options INTERFACE -Wall -Wextra -Werror=return-type
+                         $<$<BOOL:${ICCING_WERROR}>:-Werror>)
 endif()
 if(ICCING_ARCH)
   target_compile_options(iccing_options INTERFACE -march=${ICCING_ARCH})

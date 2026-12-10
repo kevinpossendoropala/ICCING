@@ -22,20 +22,6 @@ struct SplineSet{
     double d;
     double x;
 
-    SplineSet& operator=(const SplineSet& s)
-    {
-        if (this != &s)  // Prevent self-assignment
-        {
-            a = s.a;
-            b = s.b;
-            c = s.c;
-            d = s.d;
-            x = s.x;
-        }
-        return *this;  // Return the current object
-    }
-
-
 };
 //__________________________________________________________________________________________
 

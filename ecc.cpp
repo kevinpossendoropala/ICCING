@@ -1,4 +1,5 @@
 #include "ecc.h"
+#include "error.h"
 
 //__________________________________________________________________________________________
 //##########################################################################################
@@ -143,6 +144,7 @@ vector<double> Eccentricity::EstimatorIntegrals(string density_type, int m, int 
   else if (density_type == "Baryon") { column = 3; }
   else if (density_type == "Strange") { column = 4; }
   else if (density_type == "Charge") { column = 5; }
+  else { Fatal("unknown density type " + density_type); }
 
   for (int s=0;s<max;s++)
   {
@@ -200,6 +202,7 @@ vector<double> Eccentricity::NewCalculation(string density_type, int m, int n, s
   if (density_type == "Baryon") { column = 3; negCOM = 0; posCOM = 1; }
   else if (density_type == "Strange") { column = 4; negCOM = 2; posCOM = 3; }
   else if (density_type == "Charge") { column = 5; negCOM = 4; posCOM = 5; }
+  else { Fatal("unknown charge density type " + density_type); }
 
 	for (int s=0;s<max;s++)
   {
@@ -304,9 +307,9 @@ vector<vector<vector<double>>> Eccentricity::CalculateEccentricities(int grid_ma
   //******************************************************************************************
   //  Take full density grid and convert to sparse density structure for easy and quick processing
   //******************************************************************************************
-  for (int i = 0; i < density[0].size(); i++)
+  for (int i = 0; i < (int)density[0].size(); i++)
   {
-    for (int j = 0; j < density[0][0].size(); j++)
+    for (int j = 0; j < (int)density[0][0].size(); j++)
     {
       if (density[0][i][j] != 0)
       {
@@ -407,9 +410,9 @@ vector<vector<vector<double>>> Eccentricity::CalculateEstimatorIntegrals(int gri
   //******************************************************************************************
   //  Take full density grid and convert to sparse density structure for easy and quick processing
   //******************************************************************************************
-  for (int i = 0; i < density[0].size(); i++)
+  for (int i = 0; i < (int)density[0].size(); i++)
   {
-    for (int j = 0; j < density[0][0].size(); j++)
+    for (int j = 0; j < (int)density[0][0].size(); j++)
     {
       if (density[0][i][j] != 0)
       {
@@ -458,9 +461,9 @@ vector<vector<double>> Eccentricity::CalculateInitialEccentricities(int grid_max
   //******************************************************************************************
   //  Take full density grid and convert to sparse density structure for easy and quick processing
   //******************************************************************************************
-  for (int i = 0; i < initial_energy.size(); i++)
+  for (int i = 0; i < (int)initial_energy.size(); i++)
   {
-    for (int j = 0; j < initial_energy[0].size(); j++)
+    for (int j = 0; j < (int)initial_energy[0].size(); j++)
     {
       if (initial_energy[i][j] != 0)
       {

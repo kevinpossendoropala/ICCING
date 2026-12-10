@@ -85,7 +85,7 @@ SplineSet FindRange(vector<SplineSet> function, double value)
   SplineSet range;
   range.x = 0;
 
-  for (int i = 0; i < function.size(); i++)
+  for (int i = 0; i < (int)function.size(); i++)
   {
     if (function[i].x < value && function[i].x > range.x)
     {
