@@ -72,17 +72,17 @@ endif()
 #------------------------------------------------------------------------------
 # Everything but main() is in iccing_core, so tests can link it.
 add_library(iccing_core STATIC
-  io.cpp
-  event.cpp
-  ecc.cpp
-  splitting.cpp
-  correlation.cpp
-  greenfunction.cpp
-  mask.cpp
-  functions.cpp
-  random.cpp
+  src/io.cpp
+  src/event.cpp
+  src/ecc.cpp
+  src/splitting.cpp
+  src/correlation.cpp
+  src/greenfunction.cpp
+  src/mask.cpp
+  src/functions.cpp
+  src/random.cpp
 )
-target_include_directories(iccing_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(iccing_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 # version.cpp: the version and the git commit (--version, run_parameters<N>.dat), checked at
 # every build
@@ -101,7 +101,7 @@ target_link_libraries(iccing_core
 # Keep the conda/GSL library directories in the RPATH of the installed binary.
 set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 
-add_executable(iccing main.cpp)
+add_executable(iccing src/main.cpp)
 target_link_libraries(iccing PRIVATE iccing_core iccing_options)
 
 if(ICCING_LTO)

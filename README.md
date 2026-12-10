@@ -294,7 +294,7 @@ config file. The same list:
 
 | Path | Contents |
 |---|---|
-| `*.cpp`, `*.h` | The program: `main.cpp` and the `iccing_core` library. |
+| `src/` | The program: `main.cpp` and the `iccing_core` library. |
 | `Input/` | The equation of state and quark chemistry tables. |
 | `Greens_Function/` | The Green's-function tables for `greens_evolution` 1 and 2, and the research code that made them (not part of the build). |
 | `examples/` | One TRENTo event and the config that runs it. |
