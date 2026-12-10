@@ -1,5 +1,7 @@
 #include "event.h"
 #include <algorithm>
+#include <array>
+#include <map>
 
 //__________________________________________________________________________________________
 //##########################################################################################
@@ -51,6 +53,7 @@ void Event::CopyEvent(const Event &e)
   greens_evolution = e.greens_evolution;
   get_grid_point = e.get_grid_point;
   perturbative_regime = e.perturbative_regime;
+  max_charge_to_energy = e.max_charge_to_energy;
   output_dir = e.output_dir;
   eccentricity_type = e.eccentricity_type;
 
@@ -486,6 +489,11 @@ bool Event::UpdateDensity(Quarks quark_density)
         }
     }
 
+    //  No cell may be left with more charge than max_charge_to_energy times its energy: CCAKE
+    //  cannot evolve such cells (negative entropy density in dilute regions)
+    if (max_charge_to_energy > 0 && ExceedsChargeToEnergy(deposits, quark_density.GetEnergyFraction(), gluon_bounds))
+    {   return true;    }
+
     //  The gluon gives up the pair's energy
     for (int i = gluon_bounds[0]; i < gluon_bounds[2]; i++)
     {
@@ -640,6 +648,56 @@ vector<Event::CellDeposit> Event::PairDeposits(Quarks &quark_density, int quark_
   }
 
   return deposits;
+}
+//__________________________________________________________________________________________
+
+//__________________________________________________________________________________________
+//##########################################################################################
+//  Would the pair leave some cell with |rho_X| > max_charge_to_energy * e for a charge X
+//  (B, S or Q) whose |rho_X| it raises? e is everything the cell holds now, plus what the
+//  pair adds or takes away there. A pair that only lowers |rho_X| is never refused.
+//##########################################################################################
+bool Event::ExceedsChargeToEnergy(const vector<CellDeposit> &deposits, double fraction,
+                                  const vector<int> &gluon_bounds)
+{
+  //  Net change of every cell the pair touches
+  map<pair<int, int>, array<double, 4>> change;
+  for (const CellDeposit &deposit : deposits)
+  {
+    array<double, 4> &cell = change[{deposit.x, deposit.y}];
+    for (int k = 0; k < 4; k++) { cell[k] += deposit.amount[k]; }
+  }
+
+  //  Without Green's functions a cell's energy is density[0] plus what initial_energy still
+  //  holds there, and the pair's energy is taken out of initial_energy around the gluon
+  if (greens_evolution == 0)
+  {
+    for (int i = gluon_bounds[0]; i < gluon_bounds[2]; i++)
+    {
+      for (int j = gluon_bounds[1]; j < gluon_bounds[3]; j++)
+      {
+        auto cell = change.find({x_center - (int)gluon_rad + i, y_center - (int)gluon_rad + j});
+        if (cell != change.end())
+        { cell->second[0] -= gluon_dist.GetMaskValue(i, j)*fraction*initial_energy[cell->first.first][cell->first.second]; }
+      }
+    }
+  }
+
+  for (const auto &cell : change)
+  {
+    const int x = cell.first.first;
+    const int y = cell.first.second;
+    double energy = density[0][x][y] + cell.second[0];
+    if (greens_evolution == 0) { energy += initial_energy[x][y]; }
+
+    for (int k = 1; k < 4; k++)
+    {
+      const double before = abs(density[k][x][y]);
+      const double after = abs(density[k][x][y] + cell.second[k]);
+      if (after > before && after > max_charge_to_energy*max(energy, 0.0)) { return true; }
+    }
+  }
+  return false;
 }
 //__________________________________________________________________________________________
 

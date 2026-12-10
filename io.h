@@ -69,6 +69,7 @@ private:
     qrad,
     lambda,
     perturbativeregime,
+    maxchargetoenergy,
 
     dipolemodel,
     alphas,
@@ -142,6 +143,7 @@ private:
   double qrad_;
   double lambda_;
   double perturbative_regime;
+  double max_charge_to_energy;  //  largest |rho_X|/e (1/GeV) a quark pair may leave in a cell; 0 = no limit
 
   //******************************************************************************************
   //  Splitter Config parameters

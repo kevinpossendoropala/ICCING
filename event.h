@@ -55,6 +55,7 @@ private:
   double strange_chop;
   double charm_chop;
   double perturbative_regime;
+  double max_charge_to_energy;  //  largest |rho_X|/e (1/GeV) a quark pair may leave in a cell; 0 = no limit
   string output_dir;
   uniform_int_distribution<int> get_grid_point;
   string eccentricity_type;
@@ -146,6 +147,10 @@ private:
   //  applied (with Green's functions: the gluon's energy is taken back first, cell by cell)
   vector<CellDeposit> PairDeposits(Quarks &quark_density, int quark_x, int quark_y,
                                    int antiquark_x, int antiquark_y, const vector<int> &quark_bounds);
+
+  //  Would the pair raise some |rho_X| above max_charge_to_energy times the energy of a cell?
+  bool ExceedsChargeToEnergy(const vector<CellDeposit> &deposits, double fraction,
+                             const vector<int> &gluon_bounds);
   //__________________________________________________________________________________________
 
 public:

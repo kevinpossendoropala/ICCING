@@ -92,6 +92,7 @@ IO::IO(string configFile)
       case qrad:  ReadValue(input, qrad_, var_type, configFile); break;
       case lambda:  ReadValue(input, lambda_, var_type, configFile); break;
       case perturbativeregime: ReadValue(input, perturbative_regime, var_type, configFile); break;
+      case maxchargetoenergy: ReadValue(input, max_charge_to_energy, var_type, configFile); break;
 
       case dipolemodel:  ReadValue(input, dipole_model, var_type, configFile); break;
       case alphas:  ReadValue(input, alpha_s, var_type, configFile); break;
@@ -166,6 +167,10 @@ IO::IO(string configFile)
   if (t_b != 1)
   {
     Fatal("t_b must be 1: the saturation scale Q_s is computed from T_B, so the T_B file is always read");
+  }
+  if (max_charge_to_energy < 0)
+  {
+    Fatal("max_charge_to_energy must be 0 (no limit) or positive, not " + to_string(max_charge_to_energy));
   }
 
   //  Setting flag for type of charge tracked
@@ -246,6 +251,7 @@ void IO::CopyIO(const IO &e)
   qrad_ = e.qrad_;
   lambda_ = e.lambda_;
   perturbative_regime = e.perturbative_regime;
+  max_charge_to_energy = e.max_charge_to_energy;
 
   dipole_model = e.dipole_model;
   alpha_s = e.alpha_s;
@@ -344,6 +350,7 @@ void IO::Initialize()
   qrad_ = 0.5;
   lambda_ = 1.0;
   perturbative_regime = 1.0;
+  max_charge_to_energy = 1.0;  //  1/GeV; 0 switches the limit off
 
   dipole_model = "";
   alpha_s = 0.3;
@@ -414,6 +421,7 @@ void IO::Initialize()
   mapConfigParams["qrad_"] = qrad;
   mapConfigParams["lambda_"] = lambda;
   mapConfigParams["perturbative_regime"] = perturbativeregime;
+  mapConfigParams["max_charge_to_energy"] = maxchargetoenergy;
 
   mapConfigParams["dipole_model"] = dipolemodel;
   mapConfigParams["alpha_s"] = alphas;
@@ -484,7 +492,8 @@ void IO::OutputConfig(string file_name)
     << "\nrad_ " << rad_
     << "\nqrad_ " << qrad_
     << "\nlambda_ " << lambda_
-    << "\nperturbative_regime " << perturbative_regime;
+    << "\nperturbative_regime " << perturbative_regime
+    << "\nmax_charge_to_energy " << max_charge_to_energy;
 
   output
     << "\n\ndipole_model " << dipole_model
@@ -553,6 +562,7 @@ Event IO::InitializeEvent()
   event_in.strange_chop = strange_chop;
   event_in.charm_chop = charm_chop;
   event_in.perturbative_regime = perturbative_regime;
+  event_in.max_charge_to_energy = max_charge_to_energy;
   event_in.output_dir = output_dir;
   event_in.eccentricity_type = eccentricity_type;
 
