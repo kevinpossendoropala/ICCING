@@ -759,13 +759,14 @@ void Event::UpdateEnergy(double ratio)
 //##########################################################################################
 //  Gets intigration bounds for density grid manipulations
 //##########################################################################################
-//  Mask index (i, j) lands on grid cell (xcenter - radius + i, ycenter - radius + j), and
-//  the mask is size = 2*radius + 1 wide. Returns {i_min, j_min, i_max, j_max} (max
-//  exclusive), clipped so the cells stay inside the grid; i_max - i_min < size means the
-//  mask is cut by the grid edge.
 vector<int> Event::GetIntegrationBounds(int size, double radius, double xcenter, double ycenter)
 {
-  const double cells = initial_energy.size();  //  cells per side of every density grid
+  //  initial_energy.size(): cells per side of every density grid
+  return IntegrationBounds(size, radius, xcenter, ycenter, initial_energy.size());
+}
+
+vector<int> IntegrationBounds(int size, double radius, double xcenter, double ycenter, double cells)
+{
   vector<int> bounds = {0, 0, size, size};
 
   //  Lower edge: first cell is 0

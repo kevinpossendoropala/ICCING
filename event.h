@@ -32,6 +32,12 @@ class IO;
 //__________________________________________________________________________________________
 #include "random.h"
 
+//  The part of a mask that lies on a grid of cells x cells cells. Mask index (i, j) lands on
+//  grid cell (xcenter - radius + i, ycenter - radius + j), and the mask is size = 2*radius + 1
+//  wide. Returns {i_min, j_min, i_max, j_max} (max exclusive), clipped so the cells stay on
+//  the grid; i_max - i_min < size means the grid edge cuts the mask.
+vector<int> IntegrationBounds(int size, double radius, double xcenter, double ycenter, double cells);
+
 class Event
 {
 private:
@@ -128,7 +134,7 @@ private:
   vector<vector<double>> GetAllQs();
   int GetMaskPoints();
 
-  //  Gets intigration bounds for density grid manipulations
+  //  IntegrationBounds (below) on this event's grid
   vector<int> GetIntegrationBounds(int size, double radius, double xcenter, double ycenter);
 
   //  Subtracts energy from initial_energy and adds it to density[0]
