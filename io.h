@@ -221,6 +221,11 @@ private:
   //  must lie on the grid_size x grid_size ICCING grid
   vector<SparsePoint> ReadSparseGrid(const string &path, const string &what, int grid_size);
 
+  //  Read a full grid file (one header line, then one grid row per line: row i holds the
+  //  values at x index i, column j the value at y index j); it must fit on the
+  //  grid_size x grid_size ICCING grid
+  vector<vector<double>> ReadFullGrid(const string &path, const string &what, size_t grid_size);
+
   //  Definitions of possible output formats
   void OutputConfig(string file_name);  //  Prints copy of config file to output directory for reference
   void OutputFullDensityGrids(vector<vector<double>> &density_grid, string file_name); //  Prints full density grids with 0s

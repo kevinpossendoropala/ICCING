@@ -1003,15 +1003,38 @@ vector<IO::SparsePoint> IO::ReadSparseGrid(const string &path, const string &wha
 
 //__________________________________________________________________________________________
 //##########################################################################################
+//  Read a full grid file (TRENTo ic/TA/TB output on the whole grid)
+//##########################################################################################
+vector<vector<double>> IO::ReadFullGrid(const string &path, const string &what, size_t grid_size)
+{
+  vector<vector<double>> rows = ReadTable(path, what, 1, 1);
+
+  if (rows.size() > grid_size)
+  {
+    Fatal(what + " '" + path + "' has " + to_string(rows.size()) + " rows, more than the "
+          + to_string(grid_size) + " points of the ICCING grid (grid_max = " + to_string(grid_max) + ")");
+  }
+  for (size_t row = 0; row < rows.size(); row++)
+  {
+    if (rows[row].size() > grid_size)
+    {
+      Fatal(what + " '" + path + "' row " + to_string(row + 1) + " has " + to_string(rows[row].size())
+            + " values, more than the " + to_string(grid_size) + " points of the ICCING grid");
+    }
+  }
+
+  return rows;
+}
+//__________________________________________________________________________________________
+
+//__________________________________________________________________________________________
+//##########################################################################################
 //  Read Event specific Energy densities
 //    Create Event and set densities and variables
 //##########################################################################################
 Event IO::ReadEvent(Event event_in)
 {
   const string ic_file = trento_input_dir + "ic" + to_string(current_event) + ".dat";
-
-  //  Input file stream
-  ifstream input;
 
   // Loop input variables
   int x = 0, y = 0;
@@ -1024,32 +1047,22 @@ Event IO::ReadEvent(Event event_in)
   //******************************************************************************************
   if (input_type == 0)
   {
-    OpenInput(input, ic_file, "initial condition file");
-    input.ignore(10000, '\n');  //  Ignore first line of input file
+    vector<vector<double>> rows = ReadFullGrid(ic_file, "initial condition file",
+                                               event_in.initial_energy.size());
 
-    string line;
-
-    //  Loop through file and read line by line for full grid
-    while (getline(input, line))
+    //  Row x of the file holds the values at x index x; column y the value at y index y
+    for (x = 0; x < (int)rows.size(); x++)
     {
-        istringstream event_line(line);
-        //  Seperate each value in line and set corresponding coordinate
-        //  in initial_energy to value while updating other important variables
-        while(event_line >> value)
+        for (y = 0; y < (int)rows[x].size(); y++)
         {
+          value = rows[x][y];
           event_in.valued_points.push_back({{x},{y}});
 
           event_in.initial_energy[x][y] = value;
           event_in.total_initial_entropy += value;
           if(value > 0) { numpoints++;  }
-
-          // increment y (column value)
-          y++;
         }
-
-        //  increment x (row value)
-        x++;
-      }
+    }
   }
   else if (input_type == 1)
   {
@@ -1077,7 +1090,6 @@ Event IO::ReadEvent(Event event_in)
     Fatal("input_type must be 0 (full grid) or 1 (sparse), not " + to_string(input_type));
   }
 
-  input.close();  //  Close input stream
   if (numpoints == 0)
   {
     Fatal("initial condition file '" + ic_file + "' contains no points");
@@ -1127,26 +1139,14 @@ Event IO::ReadEvent(Event event_in)
     //  Loop through file until end is reached
     if (input_type == 0)
     {
-      //  Open T_a energy density file
-      OpenInput(input, ta_file, "T_A file");
-      input.ignore(10000, '\n');  //  Ignore first line of input file
-
-      string line;
-
-      //  Loop through file and read line by line for full grid
-      while (getline(input, line))
+      vector<vector<double>> rows = ReadFullGrid(ta_file, "T_A file", event_in.t_a.size());
+      for (size_t row = 0; row < rows.size(); row++)
       {
-          istringstream event_line(line);
-          //  Seperate each value in line and set corresponding coordinate
-          //  in t_a to value while updating other important variables
-          while(event_line >> value)
+          for (size_t column = 0; column < rows[row].size(); column++)
           {
-            event_in.t_a[x][y] = value;
-
-            y++;  // increment y (column value)
+            event_in.t_a[row][column] = rows[row][column];
           }
-          x++;  //  increment x (row value)
-        }
+      }
     }
     else if (input_type == 1)
     {
@@ -1157,7 +1157,6 @@ Event IO::ReadEvent(Event event_in)
           event_in.t_a[points[point].x][points[point].y] = points[point].value;
       }
     }
-    input.close();  //  Close input stream
   }
 
   //******************************************************************************************
@@ -1172,26 +1171,14 @@ Event IO::ReadEvent(Event event_in)
     //  Loop through file until end is reached
     if (input_type == 0)
     {
-      //  Open T_b energy density file
-      OpenInput(input, tb_file, "T_B file");
-      input.ignore(10000, '\n');  //  Ignore first line of input file
-
-      string line;
-
-      //  Loop through file and read line by line for full grid
-      while (getline(input, line))
+      vector<vector<double>> rows = ReadFullGrid(tb_file, "T_B file", event_in.t_b.size());
+      for (size_t row = 0; row < rows.size(); row++)
       {
-          istringstream event_line(line);
-          //  Seperate each value in line and set corresponding coordinate
-          //  in t_b to value while updating other important variables
-          while(event_line >> value)
+          for (size_t column = 0; column < rows[row].size(); column++)
           {
-            event_in.t_b[x][y] = value;
-
-            y++;  // increment y (column value)
+            event_in.t_b[row][column] = rows[row][column];
           }
-          x++;  //  increment x (row value)
-        }
+      }
     }
     else if (input_type == 1)
     {
@@ -1202,7 +1189,6 @@ Event IO::ReadEvent(Event event_in)
         event_in.t_b[points[point].x][points[point].y] = points[point].value;
       }
     }
-    input.close();  //  Close input stream
   }
 
   return event_in;  //  Return event with data
