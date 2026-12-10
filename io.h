@@ -40,7 +40,7 @@ private:
 //##########################################################################################
 //  Every config parameter is one row of ConfigTable() (io.cpp): its name, the older names
 //  it is also read under, the member it sets, its default, a description and its allowed
-//  values. Defaults, reading and run_parameters<N>.dat all come from it.
+//  values. Defaults, reading, run_parameters<N>.dat and --print-defaults all come from it.
 //  To add a parameter: add its member here and one row to the table.
   struct ConfigParam
   {
@@ -203,6 +203,10 @@ public:
 //  Basic Class Functions
 //##########################################################################################
   IO(string configFile);  //  Class constructor, must specify path to configuration file
+
+  //  Writes every parameter that has an effect, with its default, description and allowed
+  //  values, as a config file
+  static void PrintDefaults(ostream &out);
 //__________________________________________________________________________________________
 
 //__________________________________________________________________________________________

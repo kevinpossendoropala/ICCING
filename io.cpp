@@ -17,7 +17,7 @@
 //    (written as in a config file), description, allowed values (empty: any value of the
 //    member's type) and, last, true for parameters that no longer do anything (still read,
 //    so that old configs run, with a warning).
-//    Defaults, reading and run_parameters<N>.dat all come from this table.
+//    Defaults, reading, run_parameters<N>.dat and --print-defaults all come from this table.
 //##########################################################################################
 const vector<IO::ConfigParam> &IO::ConfigTable()
 {
@@ -568,6 +568,37 @@ void IO::OutputConfig(string file_name)
       output << "\n# " << group << '\n';
     }
     output << left << setw(26) << param.name << ' ' << FormatValue(param) << '\n';
+  }
+}
+//__________________________________________________________________________________________
+
+//__________________________________________________________________________________________
+//##########################################################################################
+//  Write every parameter that has an effect with its default, as a config file
+//##########################################################################################
+void IO::PrintDefaults(ostream &out)
+{
+  const IO defaults;
+  out << "# ICCING parameters at their defaults, with what each one does\n";
+  string group;
+  for (const ConfigParam &param : ConfigTable())
+  {
+    if (param.unused) { continue; }
+    if (param.group != group)
+    {
+      group = param.group;
+      out << "\n# " << group << '\n';
+    }
+    out << "# " << param.description;
+    if (!param.aliases.empty())
+    {
+      out << " (also read as " << JoinValues(param.aliases) << ")";
+    }
+    if (!param.allowed.empty())
+    {
+      out << "; one of " << JoinValues(param.allowed);
+    }
+    out << '\n' << left << setw(26) << param.name << ' ' << defaults.FormatValue(param) << '\n';
   }
 }
 //__________________________________________________________________________________________

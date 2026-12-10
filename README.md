@@ -39,21 +39,13 @@ build/iccing <config file>
 
 The config file has one `name value` pair per line. A `#` at the start of a word starts a
 comment, and `""` is an empty value. An unknown name, a missing or extra value, a value of the
-wrong type, or one outside a parameter's allowed values stops the run, naming the file and line.
+wrong type, or a value outside the parameter's allowed values or range stops the run, naming
+the file and line.
 A name set twice keeps the later value, with a warning. `template_config.dat` lists the names
 the simulation chain uses.
 
-Some parameters have a newer name and an older one, and both are read:
-
-| Name | Older name |
-|---|---|
-| `seed` | `seed_` |
-| `test` | `test_` |
-| `kappa` | `kappa_` |
-| `lambda` | `lambda_` |
-| `gluon_radius` | `rad_` |
-| `quark_radius` | `qrad_` |
-| `greens_functions_chunks` | `greens_functions_chuncks` |
+Some parameters have a newer name and an older one. Both are read; the table under
+[Parameters](#parameters) gives the older name in parentheses.
 
 `event_label`, `background_points`, `up_chop`, `down_chop`, `strange_chop` and `charm_chop` have
 no effect. ICCING still reads them, so older configs run, and warns that they are ignored.
@@ -81,3 +73,96 @@ Builds before December 2026 ignored every non-zero seed and used a fixed default
 result, all runs with a non-zero seed drew the same random numbers. To reproduce an output from
 those builds, build the commit that produced it. No seed value reproduces it with the current
 engine.
+
+## Parameters
+
+`build/iccing --print-defaults` writes every parameter at its default, with what it does, as a
+config file. The same list:
+
+### Input and output files
+
+| Name | Default | Description |
+|---|---|---|
+| `trento_input_dir` | `""` | directory holding TRENTo's `ic<N>.dat`, `TA<N>.dat` and `TB<N>.dat` |
+| `quark_input_file` | `""` | quark chemistry table (`GBW_Chemistry.dat`) |
+| `eos_file` | `""` | equation of state table (`derv21.dat`) |
+| `background_attractor_file` | `""` | background attractor table (`BackgroundAttractorRTA.txt`); greens_evolution 1 and 2 |
+| `greens_functions_file` | `""` | Green's function table (`GreensFunctionsRTA_New.txt`); greens_evolution 1 and 2 |
+| `output_dir` | `""` | directory the outputs are written to; created if missing |
+| `input_type` | `1` | TRENTo files: 0 full grid, 1 sparse; one of `0`, `1` |
+| `output_type` | `1` | output grids: 0 full grid, 1 sparse; one of `0`, `1` |
+
+### Run
+
+| Name | Default | Description |
+|---|---|---|
+| `seed` (`seed_`) | `0` | random seed; 0 seeds from the clock, and `run_parameters<N>.dat` records the seed used |
+| `test` (`test_`) | `""` | diagnostic run instead of a normal one; "" for a normal run; one of `""`, `GluonEnergyDist`, `CorrelationFunction`, `SingleQuark`, `QuarkRatio`, `ConvertEvent`, `hotspots`, `SChop`, `AllGlue` |
+| `sub_test` | `""` | variant of a diagnostic run; one of `""`, `SmoothProfile`, `SingleChemistry` |
+| `density_profile_type` | `Gaussian` | spatial profile of a quark's deposit; Greens needs greens_evolution 1 or 2; one of `Uniform`, `Gaussian`, `Kernel`, `Greens` |
+| `greens_evolution` | `0` | 0 none, 1 evolve the background to tau_hydro, 2 also spread the quarks with Green's functions; one of `0`, `1`, `2` |
+
+### Events
+
+| Name | Default | Description |
+|---|---|---|
+| `first_event` | `0` | number of the first TRENTo event read |
+| `last_event` | `0` | number of the last TRENTo event read |
+| `repeat_event` | `0` | samples every event this many extra times (outputs `<N>_<k>` instead of `<N>`) |
+| `t_a` | `0` | 1: read `TA<N>.dat` and write it out; one of `0`, `1` |
+| `t_b` | `1` | `TB<N>.dat` is always read, since the saturation scale Q_s is computed from T_B; one of `1` |
+
+### Gluons and quark pairs
+
+| Name | Default | Description |
+|---|---|---|
+| `kappa` (`kappa_`) | `1` | saturation scale Q_s = kappa*sqrt(T_B) |
+| `gluon_radius` (`rad_`) | `0.5` | gluon radius (fm) |
+| `quark_radius` (`qrad_`) | `0.5` | quark radius (fm) of the Uniform, Gaussian and Kernel profiles |
+| `lambda` (`lambda_`) | `1` | gluon energies E are sampled from 1/E^lambda |
+| `perturbative_regime` | `1` | a pair is placed only where each deposit is below perturbative_regime times the local energy; 0: no pairs (no charge), 1: no check |
+| `max_charge_to_energy` | `1` | largest \|charge density\|/energy density (1/GeV) a pair may leave in a cell; 0: no limit |
+
+### Quark pair splitting
+
+| Name | Default | Description |
+|---|---|---|
+| `dipole_model` | `GBW` | dipole model of the pair correlation; one of `GBW`, `MV` |
+| `alpha_s` | `0.3` | strong coupling |
+| `alpha_min` | `0.01` | the quark's momentum fraction is sampled in [alpha_min, 1 - alpha_min] |
+| `r_max` | `1` | the pair's separation is sampled in [0, r_max] |
+| `lambda_bym` | `0` | Lambda of the MV model |
+| `up_chem` | `0` | fixed probability of a u pair; if all four *_chem are 0 they come from quark_input_file |
+| `down_chem` | `0` | fixed probability of a d pair (see up_chem) |
+| `strange_chem` | `0` | fixed probability of an s pair (see up_chem) |
+| `charm_chem` | `0` | fixed probability of a c pair (see up_chem) |
+
+### Entropy to energy
+
+| Name | Default | Description |
+|---|---|---|
+| `a_trento` | `119` | entropy density = a_trento * TRENTo density |
+| `s_chop` | `1e-19` | cells with entropy density at or below s_chop get no energy |
+
+### Green's function evolution
+
+| Name | Default | Description |
+|---|---|---|
+| `greens_functions_points` | `0` | rows in each w-tilde block of greens_functions_file |
+| `greens_functions_chunks` (`greens_functions_chuncks`) | `0` | number of w-tilde blocks in greens_functions_file |
+| `c_infinity` | `0` | C_infinity of the attractor |
+| `eta_over_s` | `0` | shear viscosity over entropy density of the evolution |
+| `omega_tilde` | `-1` | w-tilde used for every cell; negative: computed for each cell |
+| `tau_hydro` | `0` | time (fm/c) the evolution runs to |
+
+### Grid and thresholds
+
+| Name | Default | Description |
+|---|---|---|
+| `grid_max` | `12` | the grid spans [-grid_max, grid_max] in x and y (fm) |
+| `grid_step` | `0.06` | grid spacing (fm) |
+| `tau_0` | `0.6` | initial time (fm/c) |
+| `e_thresh` | `0.25` | smallest gluon energy (GeV) that makes a quark pair |
+| `freezeout_thresh` | `0` | if not 0, e_thresh = freezeout_thresh*pi*gluon_radius^2*tau_0 |
+| `charge_type` | `BSQ` | charges tracked: BSQ (baryon, strangeness, electric) or UDS (quark flavours); one of `BSQ`, `UDS` |
+| `eccentricity_type` | `COM` | eccentricity reference: COM centre of mass, COC centre of each sign of charge; one of `COM`, `COC` |

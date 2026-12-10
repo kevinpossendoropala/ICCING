@@ -56,11 +56,12 @@ mt19937_64 get_random_number;
 static void PrintUsage(ostream &out, const char *program)
 {
 	out << "Usage: " << program << " <config file>\n"
-	    << "       " << program << " --help | --version\n"
+	    << "       " << program << " --print-defaults | --help | --version\n"
 	    << "\n"
 	    << "Samples quark-antiquark pairs on an initial energy density profile and writes\n"
-	    << "baryon, strangeness and electric charge densities. The config file is a list of\n"
-	    << "'key value' pairs; see README.md and template_config.dat.\n";
+	    << "baryon, strangeness and electric charge densities. The config file has one\n"
+	    << "'name value' pair per line; --print-defaults writes every parameter with its\n"
+	    << "default and description. See README.md.\n";
 }
 //__________________________________________________________________________________________
 
@@ -73,6 +74,11 @@ int main (int argc, char *argv[])
 	if (argc == 2 && (string(argv[1]) == "--help" || string(argv[1]) == "-h"))
 	{
 		PrintUsage(cout, argv[0]);
+		return 0;
+	}
+	if (argc == 2 && string(argv[1]) == "--print-defaults")
+	{
+		IO::PrintDefaults(cout);
 		return 0;
 	}
 	if (argc == 2 && string(argv[1]) == "--version")
