@@ -33,8 +33,6 @@ private:
   //##########################################################################################
   //  Internal Functions
   //##########################################################################################
-	//  Copy function for Mask class, called by operator= and implicit copy functions
-	void CopyMask(const Mask &e);
 
   void UniformMask();
   void GaussianMask();
@@ -48,10 +46,7 @@ public:
   //  Basic Class Functions
   //##########################################################################################
   Mask(std::string type, double rad, double gridstep, double tau);  // Class Constructor
-  ~Mask();  //  Class Destructor
 
-  Mask(const Mask &original); //  Implicit copy function, newIOObject(oldIOObject)
-  Mask& operator=(const Mask& original);  //  Defines what happens when you use = operator on class
   //__________________________________________________________________________________________
 
   //__________________________________________________________________________________________

@@ -75,8 +75,6 @@ private:
 	//  Sample location and momentum fraction of quark pair
 	std::vector<double> RollLocation(double mass, double Qs);
 
-	//  Splitter Copy Function
-	void CopySplitter(const Splitter &e);
 	//__________________________________________________________________________________________
 
 public:
@@ -86,10 +84,7 @@ public:
   //  Basic Class Functions
   //##########################################################################################
   Splitter();	 // Class Constructor
-  ~Splitter();	//  Class Destructor
 
-  Splitter(const Splitter &original);	//  Implicit copy function, newIOObject(oldIOObject)
-  Splitter& operator=(const Splitter& original);  //  Defines what happens when you use = operator on class
 	//__________________________________________________________________________________________
 
 	//__________________________________________________________________________________________

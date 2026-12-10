@@ -40,8 +40,6 @@ private:
 //##########################################################################################
 //  Internal Functions
 //##########################################################################################
-  //  Copy function for Eccentricity class, called by operator= and implicit copy functions
-  void CopyEccentricity(const Eccentricity &e);
 
   //  Calculate eccentricity
   std::vector<double> StandardCalculation(std::string density_type, int m, int n);
@@ -59,10 +57,7 @@ public:
 //  Basic Class Functions
 //##########################################################################################
   Eccentricity();  //  Class constructor
-  ~Eccentricity();  //  Destructor, used to clear all data stored by class
 
-  Eccentricity(const Eccentricity &original); //  Implicit copy function, newEccentricityObject(oldEccentricityObject)
-  Eccentricity& operator=(const Eccentricity& original);  //  Defines what happens when you use = operator on class
 //__________________________________________________________________________________________
 
 //__________________________________________________________________________________________
@@ -77,8 +72,6 @@ public:
   //  Calculate initial state eccentricities for given event
   std::vector<std::vector<double>> CalculateInitialEccentricities(int grid_max, double grid_step, std::vector<std::vector<double>> initial_energy);
 
-  //  Clean class
-  void CleanEccentricity();
 //__________________________________________________________________________________________
 };
 #endif

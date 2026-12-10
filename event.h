@@ -116,8 +116,6 @@ private:
   //##########################################################################################
   //  Internal Functions
   //##########################################################################################
-	//  Copy function for Event class, called by operator= and implicit copy functions
-  void CopyEvent(const Event &e);
 
   //  Select energy of gluon
   Sample GetGlue();
@@ -165,10 +163,7 @@ public:
   //  Basic Class Functions
   //##########################################################################################
   Event();  // Class Constructor
-  ~Event(); //  Class Destructor
 
-  Event(const Event &original); //  Implicit copy function, newIOObject(oldIOObject)
-  Event& operator=(const Event& original);  //  Defines what happens when you use = operator on class
   //__________________________________________________________________________________________
 
   //__________________________________________________________________________________________
@@ -184,8 +179,6 @@ public:
   //  Calculate Eccentricities from density grids
   void CalculateEccentricities();
 
-  //  Clears Event variables as a cautionary measure
-  void CleanEvent();
 
   //  Checks Event totals and returns true when initial_total is below a threshold
   bool IsEventDone();

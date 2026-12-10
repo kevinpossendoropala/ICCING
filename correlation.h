@@ -27,8 +27,7 @@ private:
   double lambda_bym;
   double alpha_s;
 
-  // Function data type which stores a reference to correlation function being used
-  std::function<double(double, double, double, double)> corr;
+  bool mv_model;  //  true: MVModel, false: GBWModel (any other dipole_model)
 
   double GeVfm = 1/0.19732687;  // Conversion factor between GeV and fm
   //__________________________________________________________________________________________
@@ -37,14 +36,15 @@ private:
   //##########################################################################################
   //  Internal Functions
   //##########################################################################################
-	//  Copy function for Correlator class, called by operator= and implicit copy functions
-	void CopyCorrelator(const Correlator &e);
-
   //  Correlation function in GBWModel
   double GBWModel(double r, double alpha, double m, double Qs);
 
   //  Correlation function in MV Model
   double MVModel(double r, double alpha, double m, double Qs);
+
+  //  The correlation function of the chosen model
+  double Corr(double r, double alpha, double m, double Qs)
+  { return mv_model ? MVModel(r, alpha, m, Qs) : GBWModel(r, alpha, m, Qs); }
   //__________________________________________________________________________________________
 
 public:
@@ -53,10 +53,6 @@ public:
   //  Basic Class Functions
   //##########################################################################################
   Correlator(std::string model, double lambda, double alpha_s);  // Class Constructor
-  ~Correlator();  //  Class Destructor
-
-  Correlator(const Correlator &original); //  Implicit copy function, newIOObject(oldIOObject)
-  Correlator& operator=(const Correlator& original);  //  Defines what happens when you use = operator on class
   //__________________________________________________________________________________________
 
   //__________________________________________________________________________________________

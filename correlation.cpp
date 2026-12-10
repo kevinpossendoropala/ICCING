@@ -12,74 +12,8 @@ Correlator::Correlator(string model, double lambda, double alphas)
   dipole_model = model;
   lambda_bym = lambda;
   alpha_s = alphas;
-  //  Statement that ties chosen correlation function to general corr function variable
-  //  Done this way so that the correlation function only has to be determined once
-  if (dipole_model == "MV")
-  {
-    //  If using the MV Model, attach the MVModel function to corr
-    corr = bind(&Correlator::MVModel, this, placeholders::_1, placeholders::_2, placeholders::_3, placeholders::_4);
-  }
-  else
-  {
-    //  If using no particular model, attach the GBWModel correlation function to corr
-    corr = bind(&Correlator::GBWModel, this, placeholders::_1, placeholders::_2, placeholders::_3, placeholders::_4);
-  }
-
-}
-//__________________________________________________________________________________________
-
-//__________________________________________________________________________________________
-//##########################################################################################
-//  Class deconstructor
-//##########################################################################################
-Correlator::~Correlator()
-{
-
-}
-//__________________________________________________________________________________________
-
-//__________________________________________________________________________________________
-//##########################################################################################
-//  Implicit Copy
-//##########################################################################################
-Correlator::Correlator(const Correlator &original)
-{
-  CopyCorrelator(original);
-}
-//__________________________________________________________________________________________
-
-//__________________________________________________________________________________________
-//##########################################################################################
-//  Correlator Copy Function
-//##########################################################################################
-void Correlator::CopyCorrelator(const Correlator &e)
-{
-//  corr = e.corr;
-  dipole_model = e.dipole_model;
-  lambda_bym = e.lambda_bym;
-  alpha_s = e.alpha_s;
-
-  if (dipole_model == "MV")
-  {
-    //  If using the MV Model, attach the MVModel function to corr
-    corr = bind(&Correlator::MVModel, this, placeholders::_1, placeholders::_2, placeholders::_3, placeholders::_4);
-  }
-  else
-  {
-    //  If using no particular model, attach the GBWModel correlation function to corr
-    corr = bind(&Correlator::GBWModel, this, placeholders::_1, placeholders::_2, placeholders::_3, placeholders::_4);
-  }
-}
-//__________________________________________________________________________________________
-
-//__________________________________________________________________________________________
-//##########################################################################################
-//  Overide operator=
-//##########################################################################################
-Correlator& Correlator::operator= (const Correlator& original)
-{
-	CopyCorrelator(original);
-	return *this;
+  //  The correlation function is chosen once, here
+  mv_model = (dipole_model == "MV");
 }
 //__________________________________________________________________________________________
 
@@ -127,7 +61,7 @@ double Correlator::FindMaximum(double alpha, double m, double Qs, double lower, 
   {
     // If the value on the left is greater than the value on the right,
     // then make the left position the new Right position
-    if (corr(xL, alpha, m, Qs) > corr(xR, alpha, m, Qs))
+    if (Corr(xL, alpha, m, Qs) > Corr(xR, alpha, m, Qs))
     {
       upper = xR;
       xR = xL;
@@ -141,7 +75,7 @@ double Correlator::FindMaximum(double alpha, double m, double Qs, double lower, 
       xR = lower + k * (upper - lower);
     }
   }
-  return corr((lower + upper) / 2., alpha, m, Qs);
+  return Corr((lower + upper) / 2., alpha, m, Qs);
 }
 //__________________________________________________________________________________________
 
@@ -151,7 +85,6 @@ double Correlator::FindMaximum(double alpha, double m, double Qs, double lower, 
 //##########################################################################################
 double Correlator::F(double r, double alpha, double m, double Qs)
 {
-  //  Since correlation function type was determined in constructor only need to call corr
-  return corr(r, alpha, m, Qs);
+  return Corr(r, alpha, m, Qs);
 }
 //__________________________________________________________________________________________
