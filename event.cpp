@@ -449,6 +449,10 @@ bool Event::UpdateDensity(Quarks quark_density)
     vector<int> antiquark_bounds = GetIntegrationBounds(quark_mask_size, radius, antiquark_x, antiquark_y);
     if (clipped(antiquark_bounds)) { return false; }
 
+    //  With Green's functions the gluon's energy is taken back over the same box around its centre
+    if (greens_evolution != 0 && clipped(GetIntegrationBounds(quark_mask_size, radius, x_center, y_center)))
+    { return false; }
+
     vector<int> gluon_bounds = GetIntegrationBounds(gluon_dist.GetMaskSize(), gluon_rad, x_center, y_center);
 
     //  What the pair adds to the density grids (applied at the end, after the gluon gives up its energy)
@@ -460,57 +464,21 @@ bool Event::UpdateDensity(Quarks quark_density)
     //******************************************************************************************
     if (perturbative_regime < 1.0)
     {
-        //  The corners of the quark, anti-quark (and gluon) boxes must have background energy
-        if (greens_evolution == 0)
+        //  Every corner of the quark and anti-quark boxes (and with Green's functions of the
+        //  gluon's box, from which its energy is taken back) must have background energy
+        const vector<vector<double>> &background = (greens_evolution == 0) ? initial_energy_backup : final_energy_backup;
+        const int r = radius;
+        auto corners_filled = [&background, r](int x, int y)
         {
-
-            if (
-                initial_energy_backup[quark_x - quark_rad + quark_bounds[0]][quark_y - quark_rad + quark_bounds[1]] <= 0 ||
-                initial_energy_backup[quark_x - quark_rad + quark_bounds[0]][quark_y - quark_rad + quark_bounds[3]] <= 0 ||
-                initial_energy_backup[quark_x - quark_rad + quark_bounds[2]][quark_y - quark_rad + quark_bounds[1]] <= 0 ||
-                initial_energy_backup[quark_x - quark_rad + quark_bounds[2]][quark_y - quark_rad + quark_bounds[3]] <= 0
-                )
-            {   return true;    }
-           
-            if (
-                initial_energy_backup[antiquark_x - quark_rad + antiquark_bounds[0]][antiquark_y - quark_rad + antiquark_bounds[1]] <= 0 ||
-                initial_energy_backup[antiquark_x - quark_rad + antiquark_bounds[0]][antiquark_y - quark_rad + antiquark_bounds[3]] <= 0 ||
-                initial_energy_backup[antiquark_x - quark_rad + antiquark_bounds[2]][antiquark_y - quark_rad + antiquark_bounds[1]] <= 0 ||
-                initial_energy_backup[antiquark_x - quark_rad + antiquark_bounds[2]][antiquark_y - quark_rad + antiquark_bounds[3]] <= 0
-                )
-            {   return true;    }
-
-        }
-        else
-        {
-
-            if (
-            final_energy_backup[quark_x - greens_rad + quark_bounds[0]][quark_y - greens_rad + quark_bounds[1]] <= 0 ||
-            final_energy_backup[quark_x - greens_rad + quark_bounds[0]][quark_y - greens_rad + quark_bounds[3]] <= 0 ||
-            final_energy_backup[quark_x - greens_rad + quark_bounds[2]][quark_y - greens_rad + quark_bounds[1]] <= 0 ||
-            final_energy_backup[quark_x - greens_rad + quark_bounds[2]][quark_y - greens_rad + quark_bounds[3]] <= 0
-            )
-            { return true; }
-
-            if (
-            final_energy_backup[antiquark_x - greens_rad + antiquark_bounds[0]][antiquark_y - greens_rad + antiquark_bounds[1]] <= 0 ||
-            final_energy_backup[antiquark_x - greens_rad + antiquark_bounds[0]][antiquark_y - greens_rad + antiquark_bounds[3]] <= 0 ||
-            final_energy_backup[antiquark_x - greens_rad + antiquark_bounds[2]][antiquark_y - greens_rad + antiquark_bounds[1]] <= 0 ||
-            final_energy_backup[antiquark_x - greens_rad + antiquark_bounds[2]][antiquark_y - greens_rad + antiquark_bounds[3]] <= 0
-            )
-            { return true; }
-
-            if (
-            final_energy_backup[x_center - greens_rad + gluon_bounds[0]][y_center - greens_rad + gluon_bounds[1]] <= 0 ||
-            final_energy_backup[x_center - greens_rad + gluon_bounds[0]][y_center - greens_rad + gluon_bounds[3]] <= 0 ||
-            final_energy_backup[x_center - greens_rad + gluon_bounds[2]][y_center - greens_rad + gluon_bounds[1]] <= 0 ||
-            final_energy_backup[x_center - greens_rad + gluon_bounds[2]][y_center - greens_rad + gluon_bounds[3]] <= 0
-            )
-            { return true; }
-        }
+            return background[x - r][y - r] > 0 && background[x - r][y + r] > 0
+                && background[x + r][y - r] > 0 && background[x + r][y + r] > 0;
+        };
+        if (!corners_filled(quark_x, quark_y) || !corners_filled(antiquark_x, antiquark_y))
+        {   return true;    }
+        if (greens_evolution != 0 && !corners_filled(x_center, y_center))
+        {   return true;    }
 
         //  No cell may change by perturbative_regime times its background energy or more
-        const vector<vector<double>> &background = (greens_evolution == 0) ? initial_energy_backup : final_energy_backup;
         for (const CellDeposit &deposit : deposits)
         {
             if (perturbative_regime*background[deposit.x][deposit.y] <= abs(deposit.amount[0]))
@@ -518,15 +486,7 @@ bool Event::UpdateDensity(Quarks quark_density)
         }
     }
 
-
-
-
-
-
-
-
-
-
+    //  The gluon gives up the pair's energy
     for (int i = gluon_bounds[0]; i < gluon_bounds[2]; i++)
     {
       for (int j = gluon_bounds[1]; j < gluon_bounds[3]; j++)
