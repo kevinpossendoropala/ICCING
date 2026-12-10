@@ -54,6 +54,7 @@ add_executable(iccing
   functions.cpp
 )
 target_link_libraries(iccing PRIVATE GSL::gsl OpenMP::OpenMP_CXX)
+target_compile_definitions(iccing PRIVATE ICCING_VERSION="${PROJECT_VERSION}")
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   # Falling off the end of a non-void function is undefined behaviour and

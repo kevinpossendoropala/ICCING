@@ -33,7 +33,12 @@
 #include "splitting.h"
 #include "correlation.h"
 #include "greenfunction.h"
+#include "error.h"
 //__________________________________________________________________________________________
+
+#ifndef ICCING_VERSION
+#define ICCING_VERSION "unknown"
+#endif
 
 using namespace std;
 
@@ -44,12 +49,43 @@ using namespace std;
 mt19937_64 get_random_number;
 //__________________________________________________________________________________________
 
+//__________________________________________________________________________________________
+//##########################################################################################
+//  Command line usage
+//##########################################################################################
+static void PrintUsage(ostream &out, const char *program)
+{
+	out << "Usage: " << program << " <config file>\n"
+	    << "       " << program << " --help | --version\n"
+	    << "\n"
+	    << "Samples quark-antiquark pairs on an initial energy density profile and writes\n"
+	    << "baryon, strangeness and electric charge densities. The config file is a list of\n"
+	    << "'key value' pairs; see README.md and template_config.dat.\n";
+}
+//__________________________________________________________________________________________
+
 // 	When running a code from the command line and passing values to it, the information
 //	is read in as argc, which is the number of strings passed to the program with the
 //	first one being the name of the program by default, and argv, which is an array of
 //	the strings passed as arguments to the program
 int main (int argc, char *argv[])
 {
+	if (argc == 2 && (string(argv[1]) == "--help" || string(argv[1]) == "-h"))
+	{
+		PrintUsage(cout, argv[0]);
+		return 0;
+	}
+	if (argc == 2 && string(argv[1]) == "--version")
+	{
+		cout << "ICCING " << ICCING_VERSION << endl;
+		return 0;
+	}
+	if (argc != 2)
+	{
+		PrintUsage(cerr, argv[0]);
+		return EXIT_FAILURE;
+	}
+
 	//	Declare and initialize the input/output object
 	//	This gets passed the path to the config file and reads in operating parameters
 	IO inOut(argv[1]);
@@ -132,7 +168,7 @@ int main (int argc, char *argv[])
 				//	@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
 
 				// 	If quarks are out of bounds of grid, sample event again
-				if (!successful_density_update) { cout << "Grid is too small. Quarks out of bounds." << endl;	exit(0); }
+				if (!successful_density_update) { Fatal("grid is too small: quarks were placed outside the grid (increase grid_max)"); }
 
 			}
 //			cout << "test 2" << endl;
