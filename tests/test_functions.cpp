@@ -90,3 +90,16 @@ TEST(FindRange, PicksThePieceWhoseKnotIsTheLargestBelowTheValue)
   EXPECT_EQ(FindRange(spline, 3.999).x, 3);
   EXPECT_EQ(FindRange(spline, 10).x, 3);   //  above the table: the last piece extrapolates
 }
+
+//  Both of ICCING's tables (equation of state, quark chemistry) start at 0
+TEST(FindRange, AtOrBelowTheFirstKnotUsesTheFirstPiece)
+{
+  std::vector<double> x = {0, 1, 2, 3};
+  std::vector<double> y = {0, 1, 8, 27};
+  const std::vector<SplineSet> spline = CubicSpline(x, y);
+
+  EXPECT_EQ(FindRange(spline, 0.5).x, 0);
+  EXPECT_EQ(FindRange(spline, 0).x, 0);
+  EXPECT_EQ(FindRange(spline, -1).x, 0);
+  EXPECT_NEAR(InterpolateValue(FindRange(spline, 1e-9), 1e-9), 0, 1e-8);
+}
