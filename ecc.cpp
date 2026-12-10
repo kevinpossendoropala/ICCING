@@ -239,7 +239,7 @@ vector<double> Eccentricity::NewCalculation(string density_type, int m, int n, s
 //##########################################################################################
 //  Calculate All eccentricities for given event
 //##########################################################################################
-vector<vector<vector<double>>> Eccentricity::CalculateEccentricities(int grid_max, double grid_step, string reference_point, vector<vector<vector<double>>> density)
+vector<vector<vector<double>>> Eccentricity::CalculateEccentricities(int grid_max, double grid_step, string reference_point, const vector<vector<vector<double>>> &density)
 {
   double x, y;
   double energy = 0;
@@ -344,7 +344,7 @@ vector<vector<vector<double>>> Eccentricity::CalculateEccentricities(int grid_ma
 //##########################################################################################
 //  Calculate Charge Estimators
 //##########################################################################################
-vector<vector<vector<double>>> Eccentricity::CalculateEstimatorIntegrals(int grid_max, double grid_step, vector<vector<vector<double>>> density)
+vector<vector<vector<double>>> Eccentricity::CalculateEstimatorIntegrals(int grid_max, double grid_step, const vector<vector<vector<double>>> &density)
 {
   double x, y;
   double energy = 0;
@@ -398,7 +398,7 @@ vector<vector<vector<double>>> Eccentricity::CalculateEstimatorIntegrals(int gri
 
 
 
-vector<vector<double>> Eccentricity::CalculateInitialEccentricities(int grid_max, double grid_step, vector<vector<double>> initial_energy)
+vector<vector<double>> Eccentricity::CalculateInitialEccentricities(int grid_max, double grid_step, const vector<vector<double>> &initial_energy)
 {
   double x, y, energy = 0;
 

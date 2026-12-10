@@ -8,6 +8,7 @@
 #include <string>
 #include <cmath>
 #include <complex>
+#include <array>
 #include <vector>
 //__________________________________________________________________________________________
 
@@ -30,7 +31,7 @@ private:
 
 
   //  Sparse density array, includes all densities, sparse array makes calculation faster
-  std::vector<std::vector<double>> sparse_density;
+  std::vector<std::array<double, 6>> sparse_density;  //  x y e rho_B rho_S rho_Q of each cell with energy
 
   std::vector<double> charge_x_center_of_mass;
   std::vector<double> charge_y_center_of_mass;
@@ -65,12 +66,12 @@ public:
 //  Eccentricity Specific Functions
 //##########################################################################################
   //  Calculate All eccentricities for given event
-  std::vector<std::vector<std::vector<double>>> CalculateEccentricities(int grid_max, double grid_step, std::string reference_point, std::vector<std::vector<std::vector<double>>> density);
+  std::vector<std::vector<std::vector<double>>> CalculateEccentricities(int grid_max, double grid_step, std::string reference_point, const std::vector<std::vector<std::vector<double>>> &density);
 
-  std::vector<std::vector<std::vector<double>>> CalculateEstimatorIntegrals(int grid_max, double grid_step, std::vector<std::vector<std::vector<double>>> density);
+  std::vector<std::vector<std::vector<double>>> CalculateEstimatorIntegrals(int grid_max, double grid_step, const std::vector<std::vector<std::vector<double>>> &density);
 
   //  Calculate initial state eccentricities for given event
-  std::vector<std::vector<double>> CalculateInitialEccentricities(int grid_max, double grid_step, std::vector<std::vector<double>> initial_energy);
+  std::vector<std::vector<double>> CalculateInitialEccentricities(int grid_max, double grid_step, const std::vector<std::vector<double>> &initial_energy);
 
 //__________________________________________________________________________________________
 };

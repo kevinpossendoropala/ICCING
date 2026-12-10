@@ -35,8 +35,10 @@ std::vector<SplineSet> CubicSpline(std::vector<double> &x, std::vector<double> &
 //  Interpolate Value in given SplineSet range
 double InterpolateValue(SplineSet range, double value);
 
-//  Find the range that contains the value
-SplineSet FindRange(std::vector<SplineSet> function, double value);
+//  The piece to evaluate at value: the one starting at the largest knot below value (a value
+//  on a knot takes the piece below it), the last piece above the table, and the first piece
+//  at or below the first knot. The knots must increase.
+const SplineSet &FindRange(const std::vector<SplineSet> &function, double value);
 
 //__________________________________________________________________________________________
 //##########################################################################################

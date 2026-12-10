@@ -82,20 +82,14 @@ double InterpolateValue(SplineSet range, double value)
 //##########################################################################################
 //  Find the range that contains the value
 //##########################################################################################
-SplineSet FindRange(vector<SplineSet> function, double value)
+const SplineSet &FindRange(const vector<SplineSet> &function, double value)
 {
-  SplineSet range;
-  range.x = 0;
-
-  for (int i = 0; i < (int)function.size(); i++)
-  {
-    if (function[i].x < value && function[i].x > range.x)
-    {
-      range = function[i];
-    }
-  }
-
-  return range;
+  //  First piece whose knot is at or above value; the one before it is the piece to use.
+  //  (The linear search this replaces started from a piece at x = 0 with no coefficients,
+  //  which it returned, uninitialised, for values at or below the first positive knot.)
+  const auto above = lower_bound(function.begin(), function.end(), value,
+                                 [](const SplineSet &piece, double v) { return piece.x < v; });
+  return above == function.begin() ? function.front() : *(above - 1);
 }
 //__________________________________________________________________________________________
 

@@ -306,7 +306,7 @@ Sample Event::SampleEnergy()
 //##########################################################################################
 //  Propogates Results of Splitter
 //##########################################################################################
-bool Event::UpdateDensity(Quarks quark_density)
+bool Event::UpdateDensity(Quarks &quark_density)
 {
   //******************************************************************************************
   //  If quark charge is an gluon, copy that energy over to output
@@ -702,7 +702,7 @@ bool Event::IsEventDone()
 
   if (test_ == "SChop")
   {
-    for (const vector<int> &point : valued_points)
+    for (const array<int, 2> &point : valued_points)
     {
       density[0][point[0]][point[1]] = initial_energy[point[0]][point[1]];
       initial_energy[point[0]][point[1]] = 0;
@@ -714,7 +714,7 @@ bool Event::IsEventDone()
   //  Remove the points whose energy is now 0. (Erasing inside an index loop skipped the
   //  point after each erased one, so zero-energy points could still be sampled.)
   valued_points.erase(remove_if(valued_points.begin(), valued_points.end(),
-                                [this](const vector<int> &point)
+                                [this](const array<int, 2> &point)
                                 { return initial_energy[point[0]][point[1]] == 0; }),
                       valued_points.end());
 

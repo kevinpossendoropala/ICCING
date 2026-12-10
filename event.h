@@ -8,6 +8,7 @@
 #include <fstream>
 #include <string>
 #include <cmath>
+#include <array>
 #include <vector>
 #include <random>
 //__________________________________________________________________________________________
@@ -76,7 +77,7 @@ private:
   std::vector<std::vector<std::vector<double>>> density; //  ICCING densities: 0(gluon), 1(baryon), 2(em_charge), 3(strange), 4(charm)
   Mask gluon_dist = Mask("", 0.0, 0.0, 0.0);  //  Sample from initial_energy for ICCING algorithm
   Mask quark_dist = Mask("", 0.0, 0.0, 0.0); //  Projectile Input Energy density
-  std::vector<std::vector<int>> valued_points;
+  std::vector<std::array<int, 2>> valued_points;
   std::vector<std::vector<double>> initial_eccentricities;
   std::vector<std::vector<std::vector<double>>> eccentricities;
   std::vector<std::vector<std::vector<double>>> estimator_integrals;
@@ -174,7 +175,7 @@ public:
   Sample SampleEnergy();
 
   //  Propogates Results of Splitter
-  bool UpdateDensity(Quarks quark_density);
+  bool UpdateDensity(Quarks &quark_density);
 
   //  Calculate Eccentricities from density grids
   void CalculateEccentricities();

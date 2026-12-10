@@ -18,11 +18,12 @@ struct Charge
 private:
   //  Predefined mass and charge vectors for gluon and quarks
   //    particle_type[BSQ=0,UDS=1][Mass=0,baryon#=1,strangeness=2,em_charge=3]
-  std::vector<std::vector<double>> gluon = {{0., 0., 0., 0.},{0., 0., 0., 0.}};
-  std::vector<std::vector<double>> up = {{0.0023, 0.3333, 0., 0.6666},{0.0023, 1., 0., 0.}};
-  std::vector<std::vector<double>> down = {{0.0048, 0.3333, 0., -0.3333},{0.0048, 0., 1., 0.}};
-  std::vector<std::vector<double>> strange = {{0.095, 0.3333, -1., -0.3333},{0.095, 0., 0., 1.}};
-  std::vector<std::vector<double>> charm = {{1.29, 0.3333, 0., 0.6666},{1.29, 0., 0., 0.}};
+  //    (shared by every Charge: one Charge is made for each gluon sampled)
+  static inline const std::vector<std::vector<double>> gluon = {{0., 0., 0., 0.},{0., 0., 0., 0.}};
+  static inline const std::vector<std::vector<double>> up = {{0.0023, 0.3333, 0., 0.6666},{0.0023, 1., 0., 0.}};
+  static inline const std::vector<std::vector<double>> down = {{0.0048, 0.3333, 0., -0.3333},{0.0048, 0., 1., 0.}};
+  static inline const std::vector<std::vector<double>> strange = {{0.095, 0.3333, -1., -0.3333},{0.095, 0., 0., 1.}};
+  static inline const std::vector<std::vector<double>> charm = {{1.29, 0.3333, 0., 0.6666},{1.29, 0., 0., 0.}};
 
   //  Stores the currently set particle
   std::vector<double> current_charge;
@@ -36,7 +37,7 @@ public:
   void Charm(int charge_type) { current_charge = charm[charge_type];  }
 
   //  Returns the set charge of the object
-  std::vector<double> GetCharge() {  return current_charge;  }
+  const std::vector<double> &GetCharge() const {  return current_charge;  }
 };
 //__________________________________________________________________________________________
 
@@ -59,10 +60,10 @@ public:
   {
     flavor = flavor_; energy_fraction = energy_fraction_; alpha = alpha_; position[0] = delta_x_; position[1] = delta_y_;
   }
-  double GetEnergyFraction () {  return energy_fraction; } //  Returns energy fraction
-  double GetAlpha () {  return alpha; } //  Returns momentum fraction
-  std::vector<double> GetPosition () {  return position; } //  Returns quark pair position
-  std::vector<double> GetCharge() {  return flavor.GetCharge();  }
+  double GetEnergyFraction () const {  return energy_fraction; } //  Returns energy fraction
+  double GetAlpha () const {  return alpha; } //  Returns momentum fraction
+  const std::vector<double> &GetPosition () const {  return position; } //  Returns quark pair position
+  const std::vector<double> &GetCharge() const {  return flavor.GetCharge();  }
 };
 //__________________________________________________________________________________________
 
