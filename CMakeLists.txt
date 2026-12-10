@@ -1,0 +1,86 @@
+cmake_minimum_required(VERSION 3.16)
+project(ICCING VERSION 1.0 LANGUAGES CXX)
+
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
+  message(FATAL_ERROR
+    "In-source builds are not supported. Use:\n"
+    "  cmake -S . -B build\n"
+    "  cmake --build build -j\n"
+    "and remove the CMakeCache.txt and CMakeFiles/ just created here.")
+endif()
+
+#------------------------------------------------------------------------------
+# Language level and build type
+#------------------------------------------------------------------------------
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# Optimised by default. Debug (-g -O0) reproduces the old Makefile build.
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+  set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS Debug Release RelWithDebInfo MinSizeRel)
+endif()
+
+option(ICCING_LTO "Enable link-time optimisation" OFF)
+set(ICCING_ARCH "" CACHE STRING
+    "Value for -march (e.g. native). Empty uses the compiler default, which keeps results independent of the node type.")
+
+#------------------------------------------------------------------------------
+# Dependencies
+#------------------------------------------------------------------------------
+# gsl_spline2d / gsl_interp2d need GSL >= 2.0. Point CMake at a non-standard
+# install with -DGSL_ROOT_DIR=<prefix> or CMAKE_PREFIX_PATH.
+find_package(GSL 2.0 REQUIRED)
+# <omp.h> is included unconditionally, so OpenMP is required.
+find_package(OpenMP REQUIRED COMPONENTS CXX)
+
+#------------------------------------------------------------------------------
+# Executable
+#------------------------------------------------------------------------------
+# Keep the conda/GSL library directories in the RPATH of the installed binary.
+set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
+
+add_executable(iccing
+  main.cpp
+  io.cpp
+  event.cpp
+  ecc.cpp
+  splitting.cpp
+  correlation.cpp
+  greenfunction.cpp
+  mask.cpp
+  functions.cpp
+)
+target_link_libraries(iccing PRIVATE GSL::gsl OpenMP::OpenMP_CXX)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  # Falling off the end of a non-void function is undefined behaviour and
+  # breaks optimised builds: make it a hard error.
+  target_compile_options(iccing PRIVATE -Wall -Werror=return-type)
+endif()
+
+if(ICCING_ARCH)
+  target_compile_options(iccing PRIVATE -march=${ICCING_ARCH})
+endif()
+
+if(ICCING_LTO)
+  include(CheckIPOSupported)
+  check_ipo_supported(RESULT _iccing_ipo_ok OUTPUT _iccing_ipo_msg LANGUAGES CXX)
+  if(_iccing_ipo_ok)
+    set_property(TARGET iccing PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
+  else()
+    message(WARNING "ICCING_LTO requested but not supported: ${_iccing_ipo_msg}")
+  endif()
+endif()
+
+#------------------------------------------------------------------------------
+# Install
+#------------------------------------------------------------------------------
+include(GNUInstallDirs)
+install(TARGETS iccing RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+message(STATUS "ICCING ${PROJECT_VERSION}: build type ${CMAKE_BUILD_TYPE}, "
+               "GSL ${GSL_VERSION}, OpenMP ${OpenMP_CXX_VERSION}, "
+               "arch '${ICCING_ARCH}', LTO ${ICCING_LTO}")

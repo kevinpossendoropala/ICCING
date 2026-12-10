@@ -1,6 +1,9 @@
-# Ignore binary files
+# CMake build trees
+build/
+build-*/
+compile_commands.json
+
+# Leftovers from the old Makefile build
 *.o
 bin/*.o
-
-# Ignore executable
-iccing
+/iccing
