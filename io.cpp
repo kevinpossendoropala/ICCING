@@ -153,6 +153,13 @@ IO::IO(string configFile)
   {
     Fatal("density_profile_type Greens needs greens_evolution 1 or 2");
   }
+  //  With greens_evolution 2 the charge Green's function Fss is itself the quark's spatial
+  //  profile: on top of another profile (Kernel, Gaussian, Uniform) the charge is no longer
+  //  conserved (and before greens_rad was set for those profiles, none was deposited at all)
+  if (greens_evolution == 2 && density_profile_type != "Greens")
+  {
+    Fatal("greens_evolution 2 needs density_profile_type Greens, not " + density_profile_type);
+  }
   if (greens_evolution == 2 && !(tau_hydro > tau_0))
   {
     Fatal("greens_evolution 2 needs tau_hydro > tau_0 (tau_0 = " + to_string(tau_0)
