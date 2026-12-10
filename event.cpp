@@ -434,31 +434,19 @@ bool Event::UpdateDensity(Quarks quark_density)
     int antiquark_x = x_center - round(quark_density.GetAlpha()*quark_density.GetPosition()[0]);
     int antiquark_y = y_center - round(quark_density.GetAlpha()*quark_density.GetPosition()[1]);
 
-    vector<int> quark_bounds;
-    vector<int> antiquark_bounds;
     //******************************************************************************************
-    //  Test if Quark and Anti-Quark is in bounds
+    //  Test if Quark and Anti-Quark is in bounds: their whole masks must lie on the grid
     //******************************************************************************************
-    if (greens_evolution != 0)
-    {
-      quark_bounds = GetIntegrationBounds(quark_dist.GetMaskSize(), greens_rad, quark_x, quark_y);
-      if (abs(quark_bounds[0] - quark_bounds[2]) < quark_dist.GetMaskSize() || abs(quark_bounds[1] - quark_bounds[3]) < quark_dist.GetMaskSize())
-      { return false; }
+    const int quark_mask_size = quark_dist.GetMaskSize();
+    const double radius = (greens_evolution != 0) ? greens_rad : quark_rad;
+    auto clipped = [quark_mask_size](const vector<int> &bounds)
+    { return bounds[2] - bounds[0] < quark_mask_size || bounds[3] - bounds[1] < quark_mask_size; };
 
-      antiquark_bounds = GetIntegrationBounds(quark_dist.GetMaskSize(), greens_rad, antiquark_x, antiquark_y);
-      if (abs(antiquark_bounds[0] - antiquark_bounds[2]) < quark_dist.GetMaskSize() || abs(antiquark_bounds[1] - antiquark_bounds[3]) < quark_dist.GetMaskSize())
-      { return false; }
-    }
-    else
-    {
-      quark_bounds = GetIntegrationBounds(quark_dist.GetMaskSize(), quark_rad, quark_x, quark_y);
-      if (abs(quark_bounds[0] - quark_bounds[2]) < quark_dist.GetMaskSize() || abs(quark_bounds[1] - quark_bounds[3]) < quark_dist.GetMaskSize())
-      { return false; }
+    vector<int> quark_bounds = GetIntegrationBounds(quark_mask_size, radius, quark_x, quark_y);
+    if (clipped(quark_bounds)) { return false; }
 
-      antiquark_bounds = GetIntegrationBounds(quark_dist.GetMaskSize() , quark_rad, antiquark_x, antiquark_y);
-      if (abs(antiquark_bounds[0] - antiquark_bounds[2]) < quark_dist.GetMaskSize() || abs(antiquark_bounds[1] - antiquark_bounds[3]) < quark_dist.GetMaskSize())
-      { return false; }
-    }
+    vector<int> antiquark_bounds = GetIntegrationBounds(quark_mask_size, radius, antiquark_x, antiquark_y);
+    if (clipped(antiquark_bounds)) { return false; }
 
     //******************************************************************************************
     //  Update Total energies and initial_energy
@@ -904,27 +892,26 @@ void Event::UpdateEnergy(double ratio)
 //##########################################################################################
 //  Gets intigration bounds for density grid manipulations
 //##########################################################################################
-vector<int> Event::GetIntegrationBounds(int size, double raduis, double xcenter, double ycenter)
+//  Mask index (i, j) lands on grid cell (xcenter - radius + i, ycenter - radius + j), and
+//  the mask is size = 2*radius + 1 wide. Returns {i_min, j_min, i_max, j_max} (max
+//  exclusive), clipped so the cells stay inside the grid; i_max - i_min < size means the
+//  mask is cut by the grid edge.
+vector<int> Event::GetIntegrationBounds(int size, double radius, double xcenter, double ycenter)
 {
-  vector<int> bounds;
+  const double cells = initial_energy.size();  //  cells per side of every density grid
+  vector<int> bounds = {0, 0, size, size};
 
-  //  Set default values for integration bounds
-  bounds.push_back(0);
-  bounds.push_back(0);
-  bounds.push_back(size);
-  bounds.push_back(size);
+  //  Lower edge: first cell is 0
+  if (xcenter - radius < 0)
+  { bounds[0] = radius - xcenter;  }
+  if (ycenter - radius < 0)
+  { bounds[1] = radius - ycenter;  }
 
-  //  Update lower bounds of integration to avoid accessing elements out of bounds of density grids
-  if (xcenter - raduis < 0)
-  { bounds[0] = -(xcenter - raduis);  }
-  if (ycenter - gluon_rad < 0)
-  { bounds[1] = -(ycenter - raduis);  }
-
-  //  Update upper bounds of integration to avoid accessing elements out of bounds of density grids
-  if (xcenter + raduis > t_b.size())
-  { bounds[2] = grid_points - (xcenter + raduis);  }
-  if (ycenter + gluon_rad > t_b.size())
-  { bounds[3] = grid_points - (xcenter + raduis);  }
+  //  Upper edge: last cell is cells - 1
+  if (xcenter + radius > cells - 1)
+  { bounds[2] = cells - (xcenter - radius);  }
+  if (ycenter + radius > cells - 1)
+  { bounds[3] = cells - (ycenter - radius);  }
 
   return bounds;
 }
