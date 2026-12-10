@@ -34,11 +34,8 @@
 #include "correlation.h"
 #include "greenfunction.h"
 #include "error.h"
+#include "version.h"
 //__________________________________________________________________________________________
-
-#ifndef ICCING_VERSION
-#define ICCING_VERSION "unknown"
-#endif
 
 using namespace std;
 
@@ -76,7 +73,7 @@ int main (int argc, char *argv[])
 	}
 	if (argc == 2 && string(argv[1]) == "--version")
 	{
-		cout << "ICCING " << ICCING_VERSION << endl;
+		cout << "ICCING " << IccingVersion() << endl;
 		return 0;
 	}
 	if (argc != 2)

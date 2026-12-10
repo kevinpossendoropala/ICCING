@@ -76,6 +76,17 @@ add_library(iccing_core STATIC
   random.cpp
 )
 target_include_directories(iccing_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+# version.cpp: the version and the git commit (--version, run_parameters<N>.dat), checked at
+# every build
+set(ICCING_VERSION_FILE ${CMAKE_CURRENT_BINARY_DIR}/generated/version.cpp)
+add_custom_target(iccing_version
+  COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -DOUTPUT=${ICCING_VERSION_FILE}
+          -DVERSION=${PROJECT_VERSION} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/IccingVersion.cmake
+  BYPRODUCTS ${ICCING_VERSION_FILE}
+  VERBATIM)
+target_sources(iccing_core PRIVATE ${ICCING_VERSION_FILE})
+add_dependencies(iccing_core iccing_version)
 target_link_libraries(iccing_core
   PUBLIC GSL::gsl OpenMP::OpenMP_CXX
   PRIVATE iccing_options)
@@ -85,7 +96,6 @@ set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 
 add_executable(iccing main.cpp)
 target_link_libraries(iccing PRIVATE iccing_core iccing_options)
-target_compile_definitions(iccing PRIVATE ICCING_VERSION="${PROJECT_VERSION}")
 
 if(ICCING_LTO)
   include(CheckIPOSupported)

@@ -1,5 +1,6 @@
 #include "io.h"
 #include "error.h"
+#include "version.h"
 
 #include <algorithm>
 #include <cctype>
@@ -557,7 +558,8 @@ void IO::OutputConfig(string file_name)
 
   //  Every parameter that has an effect, so that the file can be read back as the config of
   //  this run; seed is the seed used, also when the config asked for 0 (the clock)
-  output << "# Parameters of this ICCING run; this file is a config that repeats the run\n";
+  output << "# Parameters of this ICCING run; this file is a config that repeats the run\n"
+         << "# ICCING " << IccingVersion() << '\n';
   string group;
   for (const ConfigParam &param : ConfigTable())
   {

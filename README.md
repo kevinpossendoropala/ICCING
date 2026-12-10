@@ -59,8 +59,9 @@ no effect. ICCING still reads them, so older configs run, and warns that they ar
 - For each event N, ICCING reads `ic<N>.dat` and `TB<N>.dat` (plus `TA<N>.dat` when
   `t_a 1`) from `trento_input_dir`. It writes `densities<N>.dat`, the eccentricity files and
   `run_parameters<N>.dat` to `output_dir`.
-- `run_parameters<N>.dat` lists every parameter that has an effect, with the value the run
-  used, under the newer names. It is itself a config: passing it back repeats the run (change
+- `run_parameters<N>.dat` starts with the ICCING version and git commit (as `--version` prints
+  them; `-dirty` means the build had uncommitted changes), then lists every parameter that has
+  an effect, with the value the run used, under the newer names. It is itself a config: passing it back repeats the run (change
   its `output_dir` to keep the first run's files).
 
 ## Example
