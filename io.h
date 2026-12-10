@@ -63,6 +63,10 @@ private:
   string FormatValue(const ConfigParam &param) const;
   //  Reads a config file: one "name value" per line, # starts a comment
   void ReadConfig(const string &file);
+  //  Stops the run on values out of range or that do not work together
+  void CheckConfig() const;
+  //  "file:line" where each parameter was last set, by name; absent: its default
+  map<string, string> param_source;
 
   IO();  //  Every parameter at its default
 

@@ -71,7 +71,7 @@ const vector<IO::ConfigParam> &IO::ConfigTable()
     {"Gluons and quark pairs", "lambda", {"lambda_"}, &IO::lambda_, "1",
       "gluon energies E are sampled from 1/E^lambda"},
     {"Gluons and quark pairs", "perturbative_regime", {}, &IO::perturbative_regime, "1",
-      "a pair is placed only where each deposit is below perturbative_regime times the local energy; 1: no check"},
+      "a pair is placed only where each deposit is below perturbative_regime times the local energy; 0: no pairs (no charge), 1: no check"},
     {"Gluons and quark pairs", "max_charge_to_energy", {}, &IO::max_charge_to_energy, "1",
       "largest |charge density|/energy density (1/GeV) a pair may leave in a cell; 0: no limit"},
 
@@ -220,6 +220,14 @@ static string QuoteIfNeeded(const string &value)
   return needs_quotes ? "\"" + value + "\"" : value;
 }
 
+//  Shortest text that reads back to exactly this double
+static string FormatNumber(double value)
+{
+  char buffer[32];
+  const to_chars_result result = to_chars(buffer, buffer + sizeof(buffer), value);
+  return string(buffer, result.ptr);
+}
+
 static string JoinValues(const vector<string> &values)
 {
   string joined;
@@ -289,10 +297,7 @@ string IO::FormatValue(const ConfigParam &param) const
     }
     else
     {
-      //  Shortest text that reads back to exactly this double
-      char buffer[32];
-      const to_chars_result result = to_chars(buffer, buffer + sizeof(buffer), value);
-      return string(buffer, result.ptr);
+      return FormatNumber(value);
     }
   }, param.target);
 }
@@ -365,6 +370,7 @@ void IO::ReadConfig(const string &file)
            + "); this value is used");
     }
     set_on_line[param] = line_number;
+    param_source[param->name] = where;
 
     SetParam(*param, tokens[1], where);
   }
@@ -372,6 +378,97 @@ void IO::ReadConfig(const string &file)
   {
     Fatal("cannot read config file '" + file + "'");
   }
+}
+//__________________________________________________________________________________________
+
+//__________________________________________________________________________________________
+//##########################################################################################
+//  Check the parameters' ranges and how they combine
+//    Values that would crash the run, sample from a distribution that does not exist, or
+//    contradict another parameter stop it here, naming the line that set the parameter.
+//##########################################################################################
+void IO::CheckConfig() const
+{
+  //  Stops the run with message, prefixed by where parameter name was set
+  const auto fail = [this](const string &name, const string &message)
+  {
+    const auto source = param_source.find(name);
+    Fatal((source == param_source.end() ? "" : source->second + ": ") + message);
+  };
+  //  Stops the run unless ok; requirement completes "<name> must be ..."
+  const auto require = [this, &fail](bool ok, const string &name, const string &requirement)
+  {
+    if (ok) { return; }
+    fail(name, name + " must be " + requirement + ", not " + FormatValue(*FindParam(name))
+         + (param_source.count(name) ? "" : " (its default)"));
+  };
+
+  //  Tables every run reads
+  require(!eos_file.empty(), "eos_file", "set");
+  require(!quark_input_file.empty(), "quark_input_file", "set");
+
+  //  Grid and events
+  require(grid_max > 0, "grid_max", "positive");
+  require(grid_step > 0, "grid_step", "positive");
+  require(tau_0 > 0, "tau_0", "positive");
+  require(first_event >= 0, "first_event", "0 or more");
+  require(last_event >= first_event, "last_event", "at least first_event (" + to_string(first_event) + ")");
+  require(repeat_event >= 0, "repeat_event", "0 or more");
+
+  //  Gluons and quark pairs
+  require(kappa_ > 0, "kappa", "positive");
+  require(rad_ > 0, "gluon_radius", "positive");
+  require(qrad_ > 0 || density_profile_type == "Greens", "quark_radius", "positive");
+  //  Gluon energies are drawn by rejection under the value of 1/E^lambda at e_thresh, which
+  //  is its largest value only if it does not grow with E
+  require(lambda_ >= 0, "lambda", "0 or more");
+  require(e_thresh > 0, "e_thresh", "positive");
+  require(freezeout_thresh >= 0, "freezeout_thresh", "0 or positive");
+  require(perturbative_regime >= 0, "perturbative_regime", "0 or positive");
+  require(max_charge_to_energy >= 0, "max_charge_to_energy", "0 (no limit) or positive");
+
+  //  Splitting: the momentum fraction is drawn in [alpha_min, 1 - alpha_min], the
+  //  separation in [0, r_max]; the MV model takes log(1/(r*lambda_bym))
+  require(alpha_s >= 0, "alpha_s", "0 or positive");
+  require(alpha_min >= 0 && alpha_min < 0.5, "alpha_min", "in [0, 0.5)");
+  require(r_max > 0, "r_max", "positive");
+  require(dipole_model != "MV" || lambda_bym > 0, "lambda_bym", "positive with dipole_model MV");
+  require(up_chem >= 0, "up_chem", "0 or positive");
+  require(down_chem >= 0, "down_chem", "0 or positive");
+  require(strange_chem >= 0, "strange_chem", "0 or positive");
+  require(charm_chem >= 0, "charm_chem", "0 or positive");
+  if (up_chem + down_chem + strange_chem + charm_chem > 1)
+  {
+    //  The rest, 1 minus their sum, is the probability that the gluon makes no pair
+    fail("up_chem", "up_chem + down_chem + strange_chem + charm_chem must be at most 1, not "
+         + FormatNumber(up_chem + down_chem + strange_chem + charm_chem));
+  }
+
+  //  Entropy to energy
+  require(a_trento > 0, "a_trento", "positive");
+  require(s_chop >= 0, "s_chop", "0 or positive");
+
+  //  Green's function evolution
+  //    The "Greens" quark profile is sized by the evolution time, so it needs mode 1 or 2.
+  //    With greens_evolution 2 the charge Green's function Fss is itself the quark's spatial
+  //    profile: on top of another profile (Kernel, Gaussian, Uniform) the charge is no longer
+  //    conserved (and before greens_rad was set for those profiles, none was deposited at all).
+  //    The Green's functions are evaluated at distance/(tau_hydro - tau_0): with no evolution
+  //    time every point gives inf, and the point itself 0/0 = NaN in the densities.
+  require(greens_evolution != 0 || density_profile_type != "Greens", "greens_evolution",
+          "1 or 2 with density_profile_type Greens");
+  require(greens_evolution != 2 || density_profile_type == "Greens", "density_profile_type",
+          "Greens with greens_evolution 2");
+  if (greens_evolution != 0)
+  {
+    require(!background_attractor_file.empty(), "background_attractor_file", "set with greens_evolution 1 or 2");
+    require(!greens_functions_file.empty(), "greens_functions_file", "set with greens_evolution 1 or 2");
+    require(c_infinity > 0, "c_infinity", "positive with greens_evolution 1 or 2");
+    require(eta_over_s > 0, "eta_over_s", "positive with greens_evolution 1 or 2");
+    require(tau_hydro >= tau_0, "tau_hydro", "at least tau_0 (" + FormatValue(*FindParam("tau_0")) + ")");
+  }
+  require(greens_evolution != 2 || tau_hydro > tau_0, "tau_hydro",
+          "more than tau_0 (" + FormatValue(*FindParam("tau_0")) + ") with greens_evolution 2");
 }
 //__________________________________________________________________________________________
 
@@ -396,6 +493,7 @@ IO::IO()
 IO::IO(string configFile) : IO()
 {
   ReadConfig(configFile);
+  CheckConfig();
 
   //  seed_ 0 means "seed from the clock"; the value used is written to run_parameters
   if (seed_ == 0)
@@ -403,30 +501,6 @@ IO::IO(string configFile) : IO()
     seed_ = time(NULL);
   }
   get_random_number.seed(seed_);  //  Set random seed from input or timestamp
-
-  //  The Green's functions are evaluated at distance/(tau_hydro - tau_0): with no evolution
-  //  time every point gives inf, and the point itself 0/0 = NaN in the densities
-  //  The "Greens" quark profile is sized by the evolution time, so it needs mode 1 or 2
-  if (density_profile_type == "Greens" && greens_evolution == 0)
-  {
-    Fatal("density_profile_type Greens needs greens_evolution 1 or 2");
-  }
-  //  With greens_evolution 2 the charge Green's function Fss is itself the quark's spatial
-  //  profile: on top of another profile (Kernel, Gaussian, Uniform) the charge is no longer
-  //  conserved (and before greens_rad was set for those profiles, none was deposited at all)
-  if (greens_evolution == 2 && density_profile_type != "Greens")
-  {
-    Fatal("greens_evolution 2 needs density_profile_type Greens, not " + density_profile_type);
-  }
-  if (greens_evolution == 2 && !(tau_hydro > tau_0))
-  {
-    Fatal("greens_evolution 2 needs tau_hydro > tau_0 (tau_0 = " + to_string(tau_0)
-          + ", tau_hydro = " + to_string(tau_hydro) + ")");
-  }
-  if (max_charge_to_energy < 0)
-  {
-    Fatal("max_charge_to_energy must be 0 (no limit) or positive, not " + to_string(max_charge_to_energy));
-  }
 
   //  Setting flag for type of charge tracked (the table allows only BSQ and UDS)
   tracked_charge = (charge_type == "UDS") ? 1 : 0;
