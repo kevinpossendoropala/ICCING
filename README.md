@@ -132,7 +132,7 @@ config file. The same list:
 | `quark_radius` (`qrad_`) | `0.5` | quark radius (fm) of the Uniform, Gaussian and Kernel profiles |
 | `lambda` (`lambda_`) | `1` | gluon energies E are sampled from 1/E^lambda |
 | `perturbative_regime` | `1` | a pair is placed only where each deposit is below perturbative_regime times the local energy; 0: no pairs (no charge), 1: no check |
-| `max_charge_to_energy` | `1` | largest \|charge density\|/energy density (1/GeV) a pair may leave in a cell; 0: no limit |
+| `max_charge_to_energy` | `0` | largest \|charge density\|/energy density (1/GeV) a pair may leave in a cell; 0: no limit (1 keeps CCAKE from failing in dilute cells) |
 
 ### Quark pair splitting
 

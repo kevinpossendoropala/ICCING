@@ -72,8 +72,8 @@ const vector<IO::ConfigParam> &IO::ConfigTable()
       "gluon energies E are sampled from 1/E^lambda"},
     {"Gluons and quark pairs", "perturbative_regime", {}, &IO::perturbative_regime, "1",
       "a pair is placed only where each deposit is below perturbative_regime times the local energy; 0: no pairs (no charge), 1: no check"},
-    {"Gluons and quark pairs", "max_charge_to_energy", {}, &IO::max_charge_to_energy, "1",
-      "largest |charge density|/energy density (1/GeV) a pair may leave in a cell; 0: no limit"},
+    {"Gluons and quark pairs", "max_charge_to_energy", {}, &IO::max_charge_to_energy, "0",
+      "largest |charge density|/energy density (1/GeV) a pair may leave in a cell; 0: no limit (1 keeps CCAKE from failing in dilute cells)"},
 
     {"Quark pair splitting", "dipole_model", {}, &IO::dipole_model, "GBW",
       "dipole model of the pair correlation", {"GBW", "MV"}},
