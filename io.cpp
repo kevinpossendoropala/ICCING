@@ -1,4 +1,33 @@
 #include "io.h"
+#include "error.h"
+
+#include <sstream>
+
+//__________________________________________________________________________________________
+//##########################################################################################
+//  Read the value of config parameter key from input into target
+//    The whole whitespace-separated token must parse as the parameter's type, so that
+//    "0.3x" for a double or "1.5" for an integer is an error instead of being split.
+//##########################################################################################
+template <typename T>
+static void ReadValue(istream &input, T &target, const string &key, const string &file)
+{
+  string token;
+  if (!(input >> token))
+  {
+    Fatal("missing value for parameter '" + key + "' in config file '" + file + "'");
+  }
+
+  istringstream parse(token);
+  T value;
+  if (!(parse >> value) || !(parse >> ws).eof())
+  {
+    Fatal("invalid value '" + token + "' for parameter '" + key + "' in config file '"
+          + file + "'");
+  }
+  target = value;
+}
+//__________________________________________________________________________________________
 
 //__________________________________________________________________________________________
 //##########################################################################################
@@ -11,86 +40,92 @@ IO::IO(string configFile)
 
   //  config input stream
   ifstream input;
-  input.open(configFile);
+  OpenInput(input, configFile, "config file");
 
   string var_type;  //  Used to record parameter type read from file
   //******************************************************************************************
   //  Loop through config file
   //******************************************************************************************
-  while (!input.eof())
+  while (input >> var_type)  //  Read parameter type
 	{
-    input >> var_type;  //  Read parameter type
+    //  Look the parameter up without inserting it: operator[] would add unknown keys with
+    //  the first enum value and silently read their value into trento_input_dir
+    map<string, ConfigParams>::const_iterator param = mapConfigParams.find(var_type);
+    if (param == mapConfigParams.end())
+    {
+      Fatal("unknown parameter '" + var_type + "' in config file '" + configFile + "'");
+    }
 
     //  Switch through the possible parameter types
     //  uses var_type as key to map then reads value to class variable
-    switch(mapConfigParams[var_type])
+    switch(param->second)
     {
       //  case ConfigParam (Does var_type map to ConfigParam?)
-      //  input >> input_var (Read in value of var_type)
+      //  ReadValue(input, input_var, ...) (Read in value of var_type, checked)
       //  break; (Stop checking switch and move on)
-      case trentoinputdir: input >> trento_input_dir; break;
-      case quarkinputfile: input >> quark_input_file; break;
-      case eosfile: input >> eos_file; break;
-      case backgroundattractorfile: input >> background_attractor_file; break;
-      case greensfunctionsfile: input >> greens_functions_file; break;
-      case outputdir:  input >> output_dir; break;
-      case inputtype: input >> input_type; break;
-      case outputtype:  input >> output_type; break;
-      case seed: input >> seed_; break;
+      case trentoinputdir: ReadValue(input, trento_input_dir, var_type, configFile); break;
+      case quarkinputfile: ReadValue(input, quark_input_file, var_type, configFile); break;
+      case eosfile: ReadValue(input, eos_file, var_type, configFile); break;
+      case backgroundattractorfile: ReadValue(input, background_attractor_file, var_type, configFile); break;
+      case greensfunctionsfile: ReadValue(input, greens_functions_file, var_type, configFile); break;
+      case outputdir:  ReadValue(input, output_dir, var_type, configFile); break;
+      case inputtype: ReadValue(input, input_type, var_type, configFile); break;
+      case outputtype:  ReadValue(input, output_type, var_type, configFile); break;
+      case seed: ReadValue(input, seed_, var_type, configFile); break;
 
-      case test: input >> test_; break;
-      case subtest: input >> sub_test; break;
-      case densityprofiletype: input >> density_profile_type; break;
-      case greensevolution: input >> greens_evolution; break;
+      case test: ReadValue(input, test_, var_type, configFile); break;
+      case subtest: ReadValue(input, sub_test, var_type, configFile); break;
+      case densityprofiletype: ReadValue(input, density_profile_type, var_type, configFile); break;
+      case greensevolution: ReadValue(input, greens_evolution, var_type, configFile); break;
 
-      case eventlabel: input >> event_label; break;
-      case firstevent: input >> first_event; break;
-      case lastevent: input >> last_event; break;
-      case repeatevent: input >> repeat_event; break;
-      case ta:  input >> t_a; break;
-      case tb:  input >> t_b; break;
+      case eventlabel: ReadValue(input, event_label, var_type, configFile); break;
+      case firstevent: ReadValue(input, first_event, var_type, configFile); break;
+      case lastevent: ReadValue(input, last_event, var_type, configFile); break;
+      case repeatevent: ReadValue(input, repeat_event, var_type, configFile); break;
+      case ta:  ReadValue(input, t_a, var_type, configFile); break;
+      case tb:  ReadValue(input, t_b, var_type, configFile); break;
 
-      case kappa:  input >> kappa_; break;
-      case rad:  input >> rad_; break;
-      case qrad:  input >> qrad_; break;
-      case lambda:  input >> lambda_; break;
-      case perturbativeregime: input >> perturbative_regime; break;
+      case kappa:  ReadValue(input, kappa_, var_type, configFile); break;
+      case rad:  ReadValue(input, rad_, var_type, configFile); break;
+      case qrad:  ReadValue(input, qrad_, var_type, configFile); break;
+      case lambda:  ReadValue(input, lambda_, var_type, configFile); break;
+      case perturbativeregime: ReadValue(input, perturbative_regime, var_type, configFile); break;
 
-      case dipolemodel:  input >> dipole_model; break;
-      case alphas:  input >> alpha_s; break;
-      case alphamin:  input >> alpha_min; break;
-      case rmax:  input >> r_max; break;
-      case lambdabym: input >> lambda_bym; break;
-      case upchem:  input >> up_chem; break;
-      case downchem:  input >> down_chem; break;
-      case strangechem:  input >> strange_chem; break;
-      case charmchem:  input >> charm_chem; break;
+      case dipolemodel:  ReadValue(input, dipole_model, var_type, configFile); break;
+      case alphas:  ReadValue(input, alpha_s, var_type, configFile); break;
+      case alphamin:  ReadValue(input, alpha_min, var_type, configFile); break;
+      case rmax:  ReadValue(input, r_max, var_type, configFile); break;
+      case lambdabym: ReadValue(input, lambda_bym, var_type, configFile); break;
+      case upchem:  ReadValue(input, up_chem, var_type, configFile); break;
+      case downchem:  ReadValue(input, down_chem, var_type, configFile); break;
+      case strangechem:  ReadValue(input, strange_chem, var_type, configFile); break;
+      case charmchem:  ReadValue(input, charm_chem, var_type, configFile); break;
 
-      case atrento:  input >> a_trento; break;
-      case schop:  input >> s_chop; break;
-      case upchop:  input >> up_chop; break;
-      case downchop:  input >> down_chop; break;
-      case strangechop:  input >> strange_chop; break;
-      case charmchop:  input >> charm_chop; break;
+      case atrento:  ReadValue(input, a_trento, var_type, configFile); break;
+      case schop:  ReadValue(input, s_chop, var_type, configFile); break;
+      case upchop:  ReadValue(input, up_chop, var_type, configFile); break;
+      case downchop:  ReadValue(input, down_chop, var_type, configFile); break;
+      case strangechop:  ReadValue(input, strange_chop, var_type, configFile); break;
+      case charmchop:  ReadValue(input, charm_chop, var_type, configFile); break;
 
-      case backgroundpoints: input >> background_points;  break;
-      case greensfunctionspoints: input >> greens_functions_points;  break;
-      case greensfunctionschuncks: input >> greens_functions_chuncks;  break;
-      case cinfinity: input >> c_infinity;  break;
-      case etaovers: input >> eta_over_s;  break;
-      case omegatilde: input >> omega_tilde;  break;
-      case tauhydro: input >> tau_hydro;  break;
+      case backgroundpoints: ReadValue(input, background_points, var_type, configFile); break;
+      case greensfunctionspoints: ReadValue(input, greens_functions_points, var_type, configFile); break;
+      case greensfunctionschuncks: ReadValue(input, greens_functions_chuncks, var_type, configFile); break;
+      case cinfinity: ReadValue(input, c_infinity, var_type, configFile); break;
+      case etaovers: ReadValue(input, eta_over_s, var_type, configFile); break;
+      case omegatilde: ReadValue(input, omega_tilde, var_type, configFile); break;
+      case tauhydro: ReadValue(input, tau_hydro, var_type, configFile); break;
 
-      case gridmax: input >> grid_max;  break;
-      case gridstep:  input >> grid_step; break;
-      case tau0:  input >> tau_0; break;
-      case ethresh:  input >> e_thresh; break;
-      case freezeoutthresh:  input >> freezeout_thresh; break;
-      case chargetype:  input >> charge_type; break;
-      case eccentricitytype:  input >> eccentricity_type; break;
+      case gridmax: ReadValue(input, grid_max, var_type, configFile); break;
+      case gridstep:  ReadValue(input, grid_step, var_type, configFile); break;
+      case tau0:  ReadValue(input, tau_0, var_type, configFile); break;
+      case ethresh:  ReadValue(input, e_thresh, var_type, configFile); break;
+      case freezeoutthresh:  ReadValue(input, freezeout_thresh, var_type, configFile); break;
+      case chargetype:  ReadValue(input, charge_type, var_type, configFile); break;
+      case eccentricitytype:  ReadValue(input, eccentricity_type, var_type, configFile); break;
 
-      //  Error statement, triggered if unknown parameter is specified in config, exits program
-      default: cout << "Error Unknown Parameter Used" << endl; exit(0); break;
+      //  Every key in mapConfigParams needs a case above
+      default: Fatal("parameter '" + var_type + "' is recognised but not handled"); break;
 
       //#CONFIGPARAM
     }// End of switch
