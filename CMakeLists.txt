@@ -49,6 +49,9 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   # breaks optimised builds: make it a hard error.
   target_compile_options(iccing_options INTERFACE -Wall -Wextra -Werror=return-type
                          $<$<BOOL:${ICCING_WERROR}>:-Werror>)
+  # No fused multiply-adds unless written: with them (ICCING_ARCH=native on a CPU with FMA)
+  # results change in the last bits, e.g. y = -12 + 200*0.06 gives -4.4e-16 instead of 0
+  target_compile_options(iccing_options INTERFACE -ffp-contract=off)
 endif()
 if(ICCING_ARCH)
   target_compile_options(iccing_options INTERFACE -march=${ICCING_ARCH})
