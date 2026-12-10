@@ -140,6 +140,19 @@ IO::IO(string configFile)
   }
   get_random_number.seed(seed_);  //  Set random seed from input or timestamp
 
+  //  Green's function evolution: 0 off, 1 background evolution only, 2 with Green's functions
+  if (greens_evolution < 0 || greens_evolution > 2)
+  {
+    Fatal("greens_evolution must be 0, 1 or 2, not " + to_string(greens_evolution));
+  }
+  //  The Green's functions are evaluated at distance/(tau_hydro - tau_0): with no evolution
+  //  time every point gives inf, and the point itself 0/0 = NaN in the densities
+  if (greens_evolution == 2 && !(tau_hydro > tau_0))
+  {
+    Fatal("greens_evolution 2 needs tau_hydro > tau_0 (tau_0 = " + to_string(tau_0)
+          + ", tau_hydro = " + to_string(tau_hydro) + ")");
+  }
+
   //  Setting flag for type of charge tracked
   if(charge_type == "BSQ") {  tracked_charge = 0; }
   else if (charge_type == "UDS") {  tracked_charge = 1; }
