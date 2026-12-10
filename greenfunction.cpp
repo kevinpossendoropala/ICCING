@@ -444,7 +444,7 @@ double GreensFunctions::FssScalingCurve(double wT, double dXdT)
   }
   else
   {
-    EVALUATE_GSL_INTERPOLATOR_2D(FssInt, wT, dXdT, FsswTAcc[tID], FssdXdTAcc[tID], wTMin, wTMax, dXdTMin, dXdTMax);
+    return EVALUATE_GSL_INTERPOLATOR_2D(FssInt, wT, dXdT, FsswTAcc[tID], FssdXdTAcc[tID], wTMin, wTMax, dXdTMin, dXdTMax);
   }
 
 /*
@@ -476,7 +476,7 @@ double GreensFunctions::FsvScalingCurve(double wT, double dXdT)
     }
     else
     {
-      EVALUATE_GSL_INTERPOLATOR_2D(FsvInt, wT, dXdT, FsvwTAcc[tID], FsvdXdTAcc[tID], wTMin, wTMax, dXdTMin, dXdTMax);
+      return EVALUATE_GSL_INTERPOLATOR_2D(FsvInt, wT, dXdT, FsvwTAcc[tID], FsvdXdTAcc[tID], wTMin, wTMax, dXdTMin, dXdTMax);
     }
 
 } // FsvScalingCurve
@@ -515,7 +515,7 @@ double GreensFunctions::GssScalingCurve(double wT, double dXdT)
   }
   else
   {
-    EVALUATE_GSL_INTERPOLATOR_2D(GssInt, wT, dXdT, GsswTAcc[tID], GssdXdTAcc[tID], wTMin, wTMax, dXdTMin, dXdTMax);
+    return EVALUATE_GSL_INTERPOLATOR_2D(GssInt, wT, dXdT, GsswTAcc[tID], GssdXdTAcc[tID], wTMin, wTMax, dXdTMin, dXdTMax);
   }
 
 
@@ -551,7 +551,7 @@ double GreensFunctions::GsvScalingCurve(double wT, double dXdT)
   }
   else
   {
-    EVALUATE_GSL_INTERPOLATOR_2D(GsvInt, wT, dXdT, GsvwTAcc[tID], GsvdXdTAcc[tID], wTMin, wTMax, dXdTMin, dXdTMax);
+    return EVALUATE_GSL_INTERPOLATOR_2D(GsvInt, wT, dXdT, GsvwTAcc[tID], GsvdXdTAcc[tID], wTMin, wTMax, dXdTMin, dXdTMax);
   }
 
 } // GsvScalingCurve
