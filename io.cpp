@@ -240,6 +240,16 @@ static string JoinValues(const vector<string> &values)
   }
   return joined;
 }
+
+//  Appends value as "stream << value" writes it with the default format (printf's %.6g),
+//  without the stream's per-number cost: the grids hold up to a few hundred thousand numbers
+static void AppendNumber(string &text, double value)
+{
+  char buffer[32];
+  const to_chars_result result = to_chars(buffer, buffer + sizeof(buffer), value,
+                                          chars_format::general, 6);
+  text.append(buffer, result.ptr);
+}
 //__________________________________________________________________________________________
 
 //__________________________________________________________________________________________
@@ -883,29 +893,19 @@ void IO::ConvertEvent(vector<vector<double>> &input, double &total)
 //##########################################################################################
 void IO::OutputFullDensityGrids(vector<vector<double>> &density_grid, string file_name)
 {
-  //  Output file stream
-  ofstream output;
-  output.open(file_name);
-
-  //******************************************************************************************
-  //  Loop through density grids
-  //******************************************************************************************
+  //  One grid row per line
+  string text;
   for (int i = 0; i < (int)density_grid.size(); i++)
   {
     for (int j = 0; j < (int)density_grid[0].size(); j++)
     {
-
-      output << density_grid[i][j];  //  Output value at grid point to file
-
-      //  Test to see if at end of row
-      if (j == (int)density_grid[0].size() - 1)
-      { output << endl;  }  //  If at end of row, go to next row
-      else
-      { output << " "; }  //  If not at end of row, add space
+      AppendNumber(text, density_grid[i][j]);
+      text += (j == (int)density_grid[0].size() - 1) ? '\n' : ' ';
     }
   }
 
-  output.close();
+  ofstream output(file_name);
+  output << text;
 }
 //__________________________________________________________________________________________
 
@@ -915,26 +915,26 @@ void IO::OutputFullDensityGrids(vector<vector<double>> &density_grid, string fil
 //##########################################################################################
 void IO::OutputSparseDensityGrids(vector<vector<double>> &density_grid, string file_name)
 {
-  ofstream output;
-  output.open(file_name);
-
-  double x, y, value;
-
+  //  "x y value" for every cell that is not 0
+  string text;
   for (int i = 0; i < (int)density_grid.size(); i++)
   {
     for (int j = 0; j < (int)density_grid[0].size(); j++)
     {
       if (density_grid[i][j] != 0)
       {
-        x = -grid_max + i*grid_step;  //  Converts grid point to physical x-value
-        y = -grid_max + j*grid_step;  //  Converts grid point to physical y-value
-        value = density_grid[i][j];
-        output << x << " " << y << " " << value << endl;
+        AppendNumber(text, -grid_max + i*grid_step);  //  x
+        text += ' ';
+        AppendNumber(text, -grid_max + j*grid_step);  //  y
+        text += ' ';
+        AppendNumber(text, density_grid[i][j]);
+        text += '\n';
       }
     }
   }
 
-  output.close();
+  ofstream output(file_name);
+  output << text;
 }
 //__________________________________________________________________________________________
 
@@ -944,30 +944,30 @@ void IO::OutputSparseDensityGrids(vector<vector<double>> &density_grid, string f
 //##########################################################################################
 void IO::OutputSparseDensityGrids(vector<vector<vector<double>>> &density_grid, double tot_energy, string file_name)
 {
-  ofstream output;
-  output.open(file_name);
-
-  output << current_event << " " << grid_step << " " << grid_step << " " << tot_energy << " " << -grid_max << " " << -grid_max << endl;
-
-  double x, y;
+  //  "x y e rho_B rho_S rho_Q" for every cell with energy
+  string text;
   for (int i = 0; i < (int)density_grid[0].size(); i++)
   {
     for (int j = 0; j < (int)density_grid[0][0].size(); j++)
     {
       if (density_grid[0][i][j] != 0)
       {
-        x = -grid_max + i*grid_step;  //  Converts grid point to physical x-value
-        y = -grid_max + j*grid_step;  //  Converts grid point to physical y-value
-        output << x << " " << y << " "
-        << density_grid[0][i][j] << " "
-        << density_grid[1][i][j] << " "
-        << density_grid[2][i][j] << " "
-        << density_grid[3][i][j] << endl;
+        AppendNumber(text, -grid_max + i*grid_step);  //  x
+        text += ' ';
+        AppendNumber(text, -grid_max + j*grid_step);  //  y
+        for (int k = 0; k < 4; k++)
+        {
+          text += ' ';
+          AppendNumber(text, density_grid[k][i][j]);
+        }
+        text += '\n';
       }
     }
   }
 
-  output.close();
+  ofstream output(file_name);
+  output << current_event << " " << grid_step << " " << grid_step << " " << tot_energy << " " << -grid_max << " " << -grid_max << endl;
+  output << text;
 }
 //__________________________________________________________________________________________
 
