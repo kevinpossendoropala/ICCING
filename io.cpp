@@ -147,6 +147,11 @@ IO::IO(string configFile)
   }
   //  The Green's functions are evaluated at distance/(tau_hydro - tau_0): with no evolution
   //  time every point gives inf, and the point itself 0/0 = NaN in the densities
+  //  The "Greens" quark profile is sized by the evolution time, so it needs mode 1 or 2
+  if (density_profile_type == "Greens" && greens_evolution == 0)
+  {
+    Fatal("density_profile_type Greens needs greens_evolution 1 or 2");
+  }
   if (greens_evolution == 2 && !(tau_hydro > tau_0))
   {
     Fatal("greens_evolution 2 needs tau_hydro > tau_0 (tau_0 = " + to_string(tau_0)
@@ -613,6 +618,10 @@ Event IO::InitializeEvent()
       event_in.quark_dist = Mask("Uniform", event_in.quark_rad, grid_step, tau_hydro);
     }
   }
+  //  With Green's functions the quark masks are placed with greens_rad: it must be the radius
+  //  the quark mask was built with, whatever the profile (it was left unset for every profile
+  //  but "Greens", which shifted the quark charges by an arbitrary offset)
+  event_in.greens_rad = event_in.quark_rad;
 
   return event_in;
 }
