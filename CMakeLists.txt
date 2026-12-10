@@ -25,6 +25,9 @@ endif()
 
 option(ICCING_LTO "Enable link-time optimisation" OFF)
 option(ICCING_WERROR "Treat compiler warnings as errors (CI turns this on)" OFF)
+option(ICCING_BUILD_TESTS "Build the tests (run them with ctest)" OFF)
+set(ICCING_SANITIZE "" CACHE STRING
+    "Sanitizers to build with, for example address,undefined (the asan preset)")
 set(ICCING_ARCH "" CACHE STRING
     "Value for -march (e.g. native). Empty uses the compiler default, which keeps results independent of the node type.")
 
@@ -49,6 +52,12 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 if(ICCING_ARCH)
   target_compile_options(iccing_options INTERFACE -march=${ICCING_ARCH})
+endif()
+if(ICCING_SANITIZE)
+  # Stop at the first error, so that a test that triggers one fails
+  target_compile_options(iccing_options INTERFACE -fsanitize=${ICCING_SANITIZE}
+                         -fno-omit-frame-pointer -fno-sanitize-recover=all)
+  target_link_options(iccing_options INTERFACE -fsanitize=${ICCING_SANITIZE})
 endif()
 
 #------------------------------------------------------------------------------
@@ -89,6 +98,14 @@ if(ICCING_LTO)
 endif()
 
 #------------------------------------------------------------------------------
+# Tests
+#------------------------------------------------------------------------------
+if(ICCING_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()
+
+#------------------------------------------------------------------------------
 # Install
 #------------------------------------------------------------------------------
 include(GNUInstallDirs)
@@ -96,4 +113,4 @@ install(TARGETS iccing RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 message(STATUS "ICCING ${PROJECT_VERSION}: build type ${CMAKE_BUILD_TYPE}, "
                "GSL ${GSL_VERSION}, OpenMP ${OpenMP_CXX_VERSION}, "
-               "arch '${ICCING_ARCH}', LTO ${ICCING_LTO}")
+               "arch '${ICCING_ARCH}', LTO ${ICCING_LTO}, tests ${ICCING_BUILD_TESTS}")

@@ -6,7 +6,7 @@ It produces initial baryon, strangeness and electric-charge densities for hydrod
 
 ## Requirements
 
-- A C++17 compiler. Tested with GCC 13.3 (conda-forge).
+- A C++17 compiler. Tested with GCC 13.3 (conda-forge) and Clang 19.
 - CMake 3.16 or newer.
 - GSL 2.0 or newer.
 - OpenMP.
@@ -27,6 +27,9 @@ The executable is `build/iccing`. `cmake --install build --prefix <dir>` copies 
 | `ICCING_ARCH` | empty | Passed to `-march` (for example `native`). Leave it empty if results must not depend on the CPU type. |
 | `ICCING_LTO` | `OFF` | Link-time optimisation. |
 | `GSL_ROOT_DIR` | unset | Prefix of a GSL install that CMake does not find on its own. |
+| `ICCING_BUILD_TESTS` | `OFF` | Build the tests (see [Tests](#tests)). |
+| `ICCING_WERROR` | `OFF` | Treat compiler warnings as errors. CI turns it on. |
+| `ICCING_SANITIZE` | empty | Sanitizers to build with, for example `address,undefined`. |
 
 Inside a conda environment, activate it before running `cmake` so that the environment's
 compiler and GSL are used.
@@ -84,6 +87,32 @@ Builds before December 2026 ignored every non-zero seed and used a fixed default
 result, all runs with a non-zero seed drew the same random numbers. To reproduce an output from
 those builds, build the commit that produced it. No seed value reproduces it with the current
 engine.
+
+## Tests
+
+```bash
+cmake -S . -B build-dev -DICCING_BUILD_TESTS=ON
+cmake --build build-dev -j
+ctest --test-dir build-dev --output-on-failure
+```
+
+An installed GoogleTest is used if CMake finds one; otherwise version 1.15.2 is downloaded
+when configuring. `ctest -L <label>` runs one group:
+
+| Label | What it checks |
+|---|---|
+| `unit` | Reading tables and configs (including every error a config can stop the run with), the splines, the deposit profiles and their normalisation, and the clipping of a deposit at the grid edges. |
+| `cli` | `--help`, `--version`, `--print-defaults`, and that a missing config, an unknown parameter or a missing table stops the run with exit status 1. |
+| `example` | `examples/iccing.conf`, run twice: the two runs are identical, energy and every charge are conserved, and the outputs match `tests/reference/example`. |
+
+The reference comparison allows a relative difference of 1e-5, since outputs are written with
+six digits. Large files are compared through a summary (row count, then per column the sum, sum
+of absolute values, minimum and maximum). After a change that is meant to change the outputs,
+check the new outputs and then update the reference:
+
+```bash
+build-dev/tests/iccing_check snapshot build-dev/tests/example/run1 tests/reference/example
+```
 
 ## Parameters
 
