@@ -1,4 +1,5 @@
 #include "event.h"
+#include <algorithm>
 
 //__________________________________________________________________________________________
 //##########################################################################################
@@ -929,21 +930,21 @@ bool Event::IsEventDone()
 
   if (test_ == "SChop")
   {
-    for (int i = 0; i < valued_points.size(); i++)
+    for (const vector<int> &point : valued_points)
     {
-      density[0][valued_points[i][0]][valued_points[i][1]] = initial_energy[valued_points[i][0]][valued_points[i][1]];
-      initial_energy[valued_points[i][0]][valued_points[i][1]] = 0;
-      valued_points.erase(valued_points.begin() + i);
+      density[0][point[0]][point[1]] = initial_energy[point[0]][point[1]];
+      initial_energy[point[0]][point[1]] = 0;
     }
+    valued_points.clear();
     return true;
   }
 
-  //  Check all points in valued points and remove ones that are now 0
-  for (int i = 0; i < valued_points.size(); i++)
-  {
-    if (initial_energy[valued_points[i][0]][valued_points[i][1]] == 0)
-    { valued_points.erase(valued_points.begin() + i); }
-  }
+  //  Remove the points whose energy is now 0. (Erasing inside an index loop skipped the
+  //  point after each erased one, so zero-energy points could still be sampled.)
+  valued_points.erase(remove_if(valued_points.begin(), valued_points.end(),
+                                [this](const vector<int> &point)
+                                { return initial_energy[point[0]][point[1]] == 0; }),
+                      valued_points.end());
 
   //  If there are no valued points left, exit algorithm loop and write event to file
   if (valued_points.size() == 0)
