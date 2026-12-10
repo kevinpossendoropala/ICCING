@@ -1,7 +1,9 @@
 #include "io.h"
 #include "error.h"
 
+#include <filesystem>
 #include <sstream>
+#include <system_error>
 
 //__________________________________________________________________________________________
 //##########################################################################################
@@ -152,6 +154,20 @@ IO::IO(string configFile)
     //  e_thresh = freezeout_energy*M_PI*qluon_radius^2*tau_0*d/eta
     //  d/eta (per unit rapidity) = 1
     e_thresh = freezeout_thresh*M_PI*pow(rad_, 2)*tau_0*1;
+  }
+
+  //  Output file names are output_dir + name, so the directory to create is the parent of
+  //  output_dir + name: "out/" gives "out", and a prefix such as "out/run1_" also gives "out"
+  const filesystem::path output_parent = filesystem::path(output_dir + "x").parent_path();
+  if (!output_parent.empty())
+  {
+    error_code error;
+    filesystem::create_directories(output_parent, error);
+    if (!filesystem::is_directory(output_parent))
+    {
+      Fatal("cannot create output directory '" + output_parent.string() + "'"
+            + (error ? ": " + error.message() : ""));
+    }
   }
 
   // Output all values, specified and unspecified, used by run of code
@@ -615,27 +631,24 @@ Splitter IO::InitializeSplitter()
     //    This is an interpolation function used to get the splitting probability for a given
     //    quark and q_s.
     //******************************************************************************************
-    double value;
     vector<double> ratio_q_s;
     vector<vector<double>> ratio_quarks(4); // 0 = up, 1 = down, 2 = strange, 3 = charm
     init_splitter.flavor_chemistry.resize(4);
 
-    ifstream input;
-    input.open(quark_input_file);
-
-    //  Read each line of file and add flavor probabilities for given q_s at specified index
-    while (!input.eof())
+    //  Each row: q_s, then the up, down, strange and charm splitting probabilities
+    vector<vector<double>> table = ReadTable(quark_input_file, "quark chemistry file", 5);
+    if (table.size() < 2)
     {
-      //  Read in q_s value and add to the end of q_s list
-      input >> value;
-      ratio_q_s.push_back(value);
+      Fatal("quark chemistry file '" + quark_input_file + "' needs at least 2 rows");
+    }
 
-      //  Read in the 4 different flavor probabilities and add them to the end of their
-      //  respective lists
+    //  Add the q_s value and the 4 flavor probabilities of each row to their lists
+    for (size_t row = 0; row < table.size(); row++)
+    {
+      ratio_q_s.push_back(table[row][0]);
       for (int i = 0; i < 4; i++)
       {
-        input >> value;
-        ratio_quarks[i].push_back(value);
+        ratio_quarks[i].push_back(table[row][i + 1]);
       }
     }
 
@@ -658,7 +671,7 @@ Splitter IO::InitializeSplitter()
 void IO::InitializeEOS()
 {
   ifstream input;
-  input.open(eos_file);
+  OpenInput(input, eos_file, "equation of state file");
 
   vector<double> energy;
   vector<double> entropy;
@@ -957,22 +970,52 @@ void IO::OutputSparseGluonGrids(vector<vector<vector<double>>> density_grid, int
 
 //__________________________________________________________________________________________
 //##########################################################################################
+//  Read a sparse grid file (TRENTo ic/TA/TB output)
+//    One header line, then "x y value" per line with x, y in fm. Positions are converted
+//    to grid indices; a point outside the ICCING grid stops the run.
+//##########################################################################################
+vector<IO::SparsePoint> IO::ReadSparseGrid(const string &path, const string &what, int grid_size)
+{
+  vector<vector<double>> rows = ReadTable(path, what, 3, 1);
+
+  vector<SparsePoint> points;
+  points.reserve(rows.size());
+  for (size_t row = 0; row < rows.size(); row++)
+  {
+    //  Take physical point and convert x and y values into grid indicies
+    SparsePoint point;
+    point.x = (int)round((rows[row][0] + grid_max)/grid_step);
+    point.y = (int)round((rows[row][1] + grid_max)/grid_step);
+    point.value = rows[row][2];
+
+    if (point.x < 0 || point.y < 0 || point.x >= grid_size || point.y >= grid_size)
+    {
+      Fatal("point (" + to_string(rows[row][0]) + ", " + to_string(rows[row][1]) + ") in "
+            + what + " '" + path + "' lies outside the ICCING grid (grid_max = "
+            + to_string(grid_max) + ")");
+    }
+    points.push_back(point);
+  }
+
+  return points;
+}
+//__________________________________________________________________________________________
+
+//__________________________________________________________________________________________
+//##########################################################################################
 //  Read Event specific Energy densities
 //    Create Event and set densities and variables
-//    (Assumes sparse file with only valued points, need to generalize this)
 //##########################################################################################
 Event IO::ReadEvent(Event event_in)
 {
+  const string ic_file = trento_input_dir + "ic" + to_string(current_event) + ".dat";
+
   //  Input file stream
   ifstream input;
-  input.open(trento_input_dir + "ic" + to_string(current_event) + ".dat");
 
   // Loop input variables
   int x = 0, y = 0;
-  double readx, ready, value, numpoints = 0;
-
-  //  Ignore first line of input file
-  input.ignore(10000, '\n');
+  double value, numpoints = 0;
 
   //******************************************************************************************
   //  Loop through file until end is reached
@@ -981,6 +1024,9 @@ Event IO::ReadEvent(Event event_in)
   //******************************************************************************************
   if (input_type == 0)
   {
+    OpenInput(input, ic_file, "initial condition file");
+    input.ignore(10000, '\n');  //  Ignore first line of input file
+
     string line;
 
     //  Loop through file and read line by line for full grid
@@ -1007,30 +1053,35 @@ Event IO::ReadEvent(Event event_in)
   }
   else if (input_type == 1)
   {
-    while (!input.eof())
+    vector<SparsePoint> points = ReadSparseGrid(ic_file, "initial condition file",
+                                                event_in.initial_energy.size());
+    for (size_t point = 0; point < points.size(); point++)
     {
-        //  Read in point from energy density
-        input >> readx >> ready >> value;
+        value = points[point].value;
 
         if (sub_test == "SmoothProfile")
         { value = 20.0; }
 
-        //  Take physical point and convert x and y values into grid indicies
-        x = (int)round((readx + grid_max)/grid_step);
-        y = (int)round((ready + grid_max)/grid_step);
+        x = points[point].x;
+        y = points[point].y;
         event_in.valued_points.push_back({{x},{y}});
 
         //  Set point in event's initial energy density grid
         event_in.initial_energy[x][y] = value;
         event_in.total_initial_entropy += value;
         numpoints++;
-
-        input.ignore(10000, '\n');  //  Ignore rest of line
-        if (input.peek() == '\n') {break;}  //  Saftey check for empty line at end of file
     }
+  }
+  else
+  {
+    Fatal("input_type must be 0 (full grid) or 1 (sparse), not " + to_string(input_type));
   }
 
   input.close();  //  Close input stream
+  if (numpoints == 0)
+  {
+    Fatal("initial condition file '" + ic_file + "' contains no points");
+  }
 
   event_in.total_initial_entropy = a_trento*event_in.total_initial_entropy/numpoints;
   ConvertEvent(event_in.initial_energy, event_in.total_initial_energy);
@@ -1069,17 +1120,17 @@ Event IO::ReadEvent(Event event_in)
   //******************************************************************************************
   if (t_a == 1)
   {
-    //  Open T_a energy density file
-    input.open(trento_input_dir + "TA" + to_string(current_event) + ".dat");
+    const string ta_file = trento_input_dir + "TA" + to_string(current_event) + ".dat";
     //  Initialize t_a grid to 0 with dimensions grid_points + 1
     event_in.t_a.resize(grid_points + 1, vector<double>(grid_points + 1, 0));
-
-    //  Ignore first line of input file
-    input.ignore(10000, '\n');
 
     //  Loop through file until end is reached
     if (input_type == 0)
     {
+      //  Open T_a energy density file
+      OpenInput(input, ta_file, "T_A file");
+      input.ignore(10000, '\n');  //  Ignore first line of input file
+
       string line;
 
       //  Loop through file and read line by line for full grid
@@ -1099,22 +1150,13 @@ Event IO::ReadEvent(Event event_in)
     }
     else if (input_type == 1)
     {
-      while (!input.eof())
+      vector<SparsePoint> points = ReadSparseGrid(ta_file, "T_A file", event_in.t_a.size());
+      for (size_t point = 0; point < points.size(); point++)
       {
-          //  Read in point from energy density
-          input >> readx >> ready >> value;
-
-          //  Take physical point and convert x and y values into grid indicies
-          x = (int)round((readx + grid_max)/grid_step);
-          y = (int)round((ready + grid_max)/grid_step);
-
-          //  Set point in event's initial energy density grid
-          event_in.t_a[x][y] = value;
-
-          input.ignore(10000, '\n');  //  Ignore rest of line
-          if (input.peek() == '\n') {break;}  //  Saftey check for empty line at end of file
-        }
+          //  Set point in event's T_A grid
+          event_in.t_a[points[point].x][points[point].y] = points[point].value;
       }
+    }
     input.close();  //  Close input stream
   }
 
@@ -1123,17 +1165,17 @@ Event IO::ReadEvent(Event event_in)
   //******************************************************************************************
   if (t_b == 1)
   {
-    //  Open T_a energy density file
-    input.open(trento_input_dir + "TB" + to_string(current_event) + ".dat");
+    const string tb_file = trento_input_dir + "TB" + to_string(current_event) + ".dat";
     //  Initialize t_b grid to 0 with dimensions grid_points + 1
     event_in.t_b.resize(grid_points + 1, vector<double>(grid_points + 1, 0));
-
-    //  Ignore first line of input file
-    input.ignore(10000, '\n');
 
     //  Loop through file until end is reached
     if (input_type == 0)
     {
+      //  Open T_b energy density file
+      OpenInput(input, tb_file, "T_B file");
+      input.ignore(10000, '\n');  //  Ignore first line of input file
+
       string line;
 
       //  Loop through file and read line by line for full grid
@@ -1153,18 +1195,11 @@ Event IO::ReadEvent(Event event_in)
     }
     else if (input_type == 1)
     {
-      while (!input.eof())
+      vector<SparsePoint> points = ReadSparseGrid(tb_file, "T_B file", event_in.t_b.size());
+      for (size_t point = 0; point < points.size(); point++)
       {
-        //  Read in point from energy density
-        input >> readx >> ready >> value;
-        //  Take physical point and convert x and y values into grid indicies
-        x = (int)round((readx + grid_max)/grid_step);
-        y = (int)round((ready + grid_max)/grid_step);
-
-        //  Set point in event's initial energy density grid
-        event_in.t_b[x][y] = value;
-        input.ignore(10000, '\n');  //  Ignore rest of line
-        if (input.peek() == '\n') {break;}  //  Saftey check for empty line at end of file
+        //  Set point in event's T_B grid
+        event_in.t_b[points[point].x][points[point].y] = points[point].value;
       }
     }
     input.close();  //  Close input stream

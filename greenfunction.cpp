@@ -1,4 +1,6 @@
 #include "greenfunction.h"
+#include "functions.h"
+#include "error.h"
 
 
 //__________________________________________________________________________________________
@@ -130,25 +132,17 @@ void GreensFunctions::SetupBackgroundAttractor()
   vector<double> wTildeValues;
   vector<double> EValues;
 
-  ifstream InStream;
-  InStream.open(background_attractor_file);
-
-  int i = 0;
-
-  while(!InStream.eof())
+  //  Each row: wTilde, E(wTilde)
+  vector<vector<double>> table = ReadTable(background_attractor_file, "background attractor file", 2);
+  if (table.size() < 3)  //  minimum for a GSL cubic spline
   {
-      double wT;
-      double EVal;
-
-      InStream >> wT;
-      InStream >> EVal;
-
-      wTildeValues.push_back(wT);
-      EValues.push_back(EVal);
-//      cout << "wT " << wT << " EVal " << EVal << endl;
-
+    Fatal("background attractor file '" + background_attractor_file + "' needs at least 3 rows");
   }
-//  cout << "read in background attractor file" << endl;
+  for (size_t row = 0; row < table.size(); row++)
+  {
+      wTildeValues.push_back(table[row][0]);
+      EValues.push_back(table[row][1]);
+  }
 
   // SETUP SPLINE //
   int NumberOfOpenMPThreads = omp_get_max_threads();
@@ -160,22 +154,13 @@ void GreensFunctions::SetupBackgroundAttractor()
       EAcc[i] = gsl_interp_accel_alloc();
   }
 
-  double wTildeValuesSetUp[wTildeValues.size()];
-  double EValuesSetUp[wTildeValues.size()];
-  for (int i = 0; i < wTildeValues.size(); i++)
-  {
-    wTildeValuesSetUp[i] = wTildeValues[i];
-    EValuesSetUp[i] = EValues[i];
-  }
-
   EInt = gsl_spline_alloc(gsl_interp_cspline, wTildeValues.size());
-  gsl_spline_init(EInt, wTildeValuesSetUp, EValuesSetUp,  wTildeValues.size());
+  gsl_spline_init(EInt, wTildeValues.data(), EValues.data(),  wTildeValues.size());
 //  cout << "set up interpolators for background attractor" << endl;
 
   // SET BOUNDARIES //
   wTMin = wTildeValues[0];
   wTMax = wTildeValues[wTildeValues.size() - 1];
-  InStream.close();
 }
 //__________________________________________________________________________________________
 
@@ -186,6 +171,19 @@ void GreensFunctions::SetupBackgroundAttractor()
 void GreensFunctions::SetupGreensFunctions()
 {
 //  cout << "Setting up Greens Function" << endl;
+
+  // READ INPUT FILE //
+  //  Each row: wT, dX/dT, Fss, Gss, Fsv, Gsv (further columns are not used). The file holds
+  //  greens_functions_chuncks blocks of greens_functions_points rows, one block per wT.
+  vector<vector<double>> table = ReadTable(greens_functions_file, "Green's functions file", 6);
+  if (greens_functions_chuncks < 2 || greens_functions_points < 2
+      || table.size() != (size_t)greens_functions_chuncks*greens_functions_points)
+  {
+    Fatal("Green's functions file '" + greens_functions_file + "' has " + to_string(table.size())
+          + " rows, but greens_functions_chuncks x greens_functions_points = "
+          + to_string(greens_functions_chuncks) + " x " + to_string(greens_functions_points)
+          + " (each must be at least 2)");
+  }
 
   // ALLOCATE //
   wTValues = new double[greens_functions_chuncks];
@@ -229,76 +227,6 @@ void GreensFunctions::SetupGreensFunctions()
   FsvInt = gsl_spline2d_alloc(gsl_interp2d_bilinear, greens_functions_chuncks, greens_functions_points);
   GsvInt = gsl_spline2d_alloc(gsl_interp2d_bilinear, greens_functions_chuncks, greens_functions_points);
 
-  //  SetValues Function
-  double FssVal[greens_functions_chuncks*greens_functions_points];
-  double GssVal[greens_functions_chuncks*greens_functions_points];
-  double FsvVal[greens_functions_chuncks*greens_functions_points];
-  double GsvVal[greens_functions_chuncks*greens_functions_points];
-
-//  cout << "Reading in Greens Function" << endl;
-
-  ifstream InStream;
-  InStream.open(greens_functions_file);
-
-  int wCounter = 0;
-  int xCounter = 0;
-
-  // READ INPUT FILE //
-  while (InStream.good())
-  {
-
-      double wT;
-      double dXdT;
-      double Fss;
-      double Gss;
-      double Fsv;
-      double Gsv;
-      double Gstd;
-      double Gstr;
-
-      InStream >> wT;
-      InStream >> dXdT;
-      InStream >> Fss;
-      InStream >> Gss;
-      InStream >> Fsv;
-      InStream >> Gsv;
-      InStream >> Gstd;
-      InStream >> Gstr;
-
-//      cout << wT << " " << dXdT << " " << Fss << " " << Gss << endl;
-      // WRITE EACH POSITION-STEP ONCE INTO dXdTValues //
-      dXdTValues[xCounter] = dXdT;
-
-      // WRITE EACH TIME-STEP ONCE INTO wTValues //
-      if ((wCounter%greens_functions_points) == 0)
-      {
-          wTValues[wCounter/greens_functions_points] = wT;
-      }
-
-      // WRITE VALUES OF GREENS FUNCTIONS INTO ARRAYS //
-      FssVal[wCounter] = Fss;
-      GssVal[wCounter] = Gss;
-      FsvVal[wCounter] = Fsv;
-      GsvVal[wCounter] = Gsv;
-
-
-      wCounter++;
-
-      // RESET xCounter WHEN NEW BLOCK IS REACHED IN INPUT FILE //
-      if (xCounter < greens_functions_points)
-      {
-          xCounter++;
-      }
-
-      if (xCounter == greens_functions_points)
-      {
-          xCounter = 0;
-      }
-
-  }
-
-//  cout << "setting grid values Greens Function" << endl;
-
   // SET GRID VALUES FOR INTERPOLATION //
   int FIndex = 0;
   for (int wTIndex = 0; wTIndex < greens_functions_chuncks; wTIndex++)
@@ -306,11 +234,19 @@ void GreensFunctions::SetupGreensFunctions()
 
       for (int xIndex = 0; xIndex < greens_functions_points; xIndex++)
       {
+          const vector<double> &row = table[FIndex];
 
-          gsl_spline2d_set(FssInt, FssValues, wTIndex, xIndex, FssVal[FIndex]);
-          gsl_spline2d_set(GssInt, GssValues, wTIndex, xIndex, GssVal[FIndex]);
-          gsl_spline2d_set(FsvInt, FsvValues, wTIndex, xIndex, FsvVal[FIndex]);
-          gsl_spline2d_set(GsvInt, GsvValues, wTIndex, xIndex, GsvVal[FIndex]);
+          // WRITE EACH TIME-STEP ONCE INTO wTValues AND THE POSITION-STEPS INTO dXdTValues //
+          if (xIndex == 0)
+          {
+              wTValues[wTIndex] = row[0];
+          }
+          dXdTValues[xIndex] = row[1];
+
+          gsl_spline2d_set(FssInt, FssValues, wTIndex, xIndex, row[2]);
+          gsl_spline2d_set(GssInt, GssValues, wTIndex, xIndex, row[3]);
+          gsl_spline2d_set(FsvInt, FsvValues, wTIndex, xIndex, row[4]);
+          gsl_spline2d_set(GsvInt, GsvValues, wTIndex, xIndex, row[5]);
 
           FIndex++;
 

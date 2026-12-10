@@ -53,4 +53,14 @@ double InterpolateValue(SplineSet range, double value);
 //  Find the range that contains the value
 SplineSet FindRange(vector<SplineSet> function, double value);
 
+//__________________________________________________________________________________________
+//##########################################################################################
+//  Read a whitespace-separated table of numbers
+//    Skips header_lines lines, then returns one row per non-blank line. Every row must hold
+//    at least min_columns numbers; a missing file or a malformed line stops the run with an
+//    error naming the file and line. what describes the file in error messages.
+//##########################################################################################
+vector<vector<double>> ReadTable(const string &path, const string &what, size_t min_columns,
+                                 int header_lines = 0);
+
 #endif

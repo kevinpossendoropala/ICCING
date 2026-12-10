@@ -209,6 +209,18 @@ private:
   // Convert event input to energy
   void ConvertEvent(vector<vector<double>> &input, double &total);
 
+  //  One point of a sparse grid file, with its position converted to grid indices
+  struct SparsePoint
+  {
+    int x;
+    int y;
+    double value;
+  };
+
+  //  Read a sparse grid file (one header line, then "x y value" per line); every point
+  //  must lie on the grid_size x grid_size ICCING grid
+  vector<SparsePoint> ReadSparseGrid(const string &path, const string &what, int grid_size);
+
   //  Definitions of possible output formats
   void OutputConfig(string file_name);  //  Prints copy of config file to output directory for reference
   void OutputFullDensityGrids(vector<vector<double>> &density_grid, string file_name); //  Prints full density grids with 0s

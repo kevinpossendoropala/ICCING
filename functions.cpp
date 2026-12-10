@@ -1,4 +1,7 @@
 #include "functions.h"
+#include "error.h"
+
+#include <sstream>
 
 //__________________________________________________________________________________________
 //##########################################################################################
@@ -91,5 +94,47 @@ SplineSet FindRange(vector<SplineSet> function, double value)
   }
 
   return range;
+}
+//__________________________________________________________________________________________
+
+//__________________________________________________________________________________________
+//##########################################################################################
+//  Read a whitespace-separated table of numbers
+//##########################################################################################
+vector<vector<double>> ReadTable(const string &path, const string &what, size_t min_columns,
+                                 int header_lines)
+{
+  ifstream input;
+  OpenInput(input, path, what);
+
+  vector<vector<double>> rows;
+  string line;
+  int line_number = 0;
+
+  while (getline(input, line))
+  {
+    line_number++;
+    if (line_number <= header_lines) { continue; }
+
+    istringstream fields(line);
+    vector<double> row;
+    double value;
+    while (fields >> value) { row.push_back(value); }
+
+    //  Reading must stop at the end of the line, not at a token that is not a number
+    if (!fields.eof())
+    {
+      Fatal(what + " '" + path + "' line " + to_string(line_number) + ": not a number");
+    }
+    if (row.empty()) { continue; }  //  Blank line
+    if (row.size() < min_columns)
+    {
+      Fatal(what + " '" + path + "' line " + to_string(line_number) + ": expected at least "
+            + to_string(min_columns) + " numbers, found " + to_string(row.size()));
+    }
+    rows.push_back(row);
+  }
+
+  return rows;
 }
 //__________________________________________________________________________________________
