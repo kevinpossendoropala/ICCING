@@ -670,37 +670,45 @@ Splitter IO::InitializeSplitter()
 //##########################################################################################
 void IO::InitializeEOS()
 {
+  //  The first line holds the number of rows. It is only checked, never used to drive the
+  //  reading: a count larger than the file used to append a bogus knot from the last value
+  //  read (derv21.dat declared 1993 rows and has 1992).
   ifstream input;
   OpenInput(input, eos_file, "equation of state file");
+  int length = 0;
+  input >> length;
+  input.close();
+
+  //******************************************************************************************
+  //  Each row: energy density, (unused), entropy density, (unused)
+  //******************************************************************************************
+  vector<vector<double>> table = ReadTable(eos_file, "equation of state file", 4, 1);
+  if (table.size() < 3)
+  {
+    Fatal("equation of state file '" + eos_file + "' needs at least 3 rows");
+  }
+  if ((size_t)length != table.size())
+  {
+    Warn("equation of state file '" + eos_file + "' declares " + to_string(length)
+         + " rows but contains " + to_string(table.size()) + "; using the rows present");
+  }
 
   vector<double> energy;
   vector<double> entropy;
-  double value;
-
-  int length;
-  input >> length;
-
-  //******************************************************************************************
-  //  For each line of EOS file add correlated energy, temperature, and entropy values to end
-  //  of respective list
-  //******************************************************************************************
-  for (int i = 0; i < length; i++)
+  for (size_t row = 0; row < table.size(); row++)
   {
-    input >> value;
-    energy.push_back(value);
-
-    input >> value;
-
-    input >> value;
-    entropy.push_back(value);
-
-    input >> value;
+    energy.push_back(table[row][0]);
+    entropy.push_back(table[row][2]);
+    if (row > 0 && entropy[row] <= entropy[row - 1])
+    {
+      Fatal("equation of state file '" + eos_file + "': entropy density (third column) must "
+            "increase from row to row (data row " + to_string(row + 1) + ")");
+    }
   }
-
-  input.close();
 
   //  Initialze Cubic Spline for use in converting initial condition from entropy to energy
   eos_interped = CubicSpline(entropy, energy);
+  eos_max_entropy = entropy.back();
 }
 //__________________________________________________________________________________________
 
@@ -711,7 +719,9 @@ void IO::InitializeEOS()
 void IO::ConvertEvent(vector<vector<double>> &input, double &total)
 {
   SplineSet range;
-  double entropy, energy;
+  double entropy;
+  int above_table = 0;  //  Points whose entropy lies beyond the EOS table (extrapolated)
+  double max_entropy = 0.0;
 
   //  For each point in grid convert from entropy to energy
   for (int i = 0; i < input.size(); i++)
@@ -729,6 +739,12 @@ void IO::ConvertEvent(vector<vector<double>> &input, double &total)
         //  otherwise set to 0 since these points won't be seen by hydro anyway
         if (entropy > s_chop)
         {
+          if (entropy > eos_max_entropy)
+          {
+            above_table++;
+            max_entropy = max(max_entropy, entropy);
+          }
+
           //  Find range where entropy lies in eos
           range = FindRange(eos_interped, entropy);
 
@@ -740,6 +756,13 @@ void IO::ConvertEvent(vector<vector<double>> &input, double &total)
         { input[i][j] = 0;  }
       }
     }
+  }
+
+  if (above_table > 0)
+  {
+    Warn(to_string(above_table) + " grid points have an entropy density above the largest in "
+         "the equation of state table (" + to_string(eos_max_entropy) + ", up to "
+         + to_string(max_entropy) + "); their energy density is extrapolated");
   }
 }
 //__________________________________________________________________________________________

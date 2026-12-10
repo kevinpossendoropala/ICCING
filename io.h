@@ -166,6 +166,7 @@ private:
   double strange_chop;
   double charm_chop;
   vector<SplineSet> eos_interped;
+  double eos_max_entropy = 0.0;  //  Largest entropy density in the EOS table
 
   //******************************************************************************************
   //  Greens Functions Config parameters
