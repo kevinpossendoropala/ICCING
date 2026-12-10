@@ -41,7 +41,7 @@ using namespace std;
 //##########################################################################################
 //  Random Number Generators
 //##########################################################################################
-default_random_engine get_random_number;
+mt19937_64 get_random_number;
 //__________________________________________________________________________________________
 
 // 	When running a code from the command line and passing values to it, the information

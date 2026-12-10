@@ -28,7 +28,7 @@
 //__________________________________________________________________________________________
 
 using namespace std;
-extern default_random_engine get_random_number;
+extern mt19937_64 get_random_number;
 
 class IO
 {

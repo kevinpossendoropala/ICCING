@@ -46,3 +46,17 @@ the simulation chain. Notes on the current format:
 - For each event N, ICCING reads `ic<N>.dat` and `TB<N>.dat` (plus `TA<N>.dat` when
   `t_a 1`) from `trento_input_dir`. It writes `densities<N>.dat`, the eccentricity files and
   `run_parameters<N>.dat` to `output_dir`.
+
+## Random seed
+
+ICCING draws all its random numbers from one `std::mt19937_64` engine. The engine is seeded
+from `seed_`:
+
+- `seed_ 0` (the default) seeds from the current time. The value used is written to
+  `run_parameters<N>.dat`, and passing it back as `seed_` repeats the run.
+- Any other value gives a reproducible run. Different values give independent samples.
+
+Builds before December 2026 ignored every non-zero `seed_` and used a fixed default seed. As a
+result, all runs with a non-zero seed drew the same random numbers. To reproduce an output from
+those builds, build the commit that produced it. No `seed_` value reproduces it with the
+current engine.

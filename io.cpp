@@ -96,11 +96,12 @@ IO::IO(string configFile)
     }// End of switch
   }// End of while loop
 
+  //  seed_ 0 means "seed from the clock"; the value used is written to run_parameters
   if (seed_ == 0)
   {
     seed_ = time(NULL);
-    get_random_number.seed(seed_);  //  Set random seed from input or timestamp
   }
+  get_random_number.seed(seed_);  //  Set random seed from input or timestamp
 
   //  Setting flag for type of charge tracked
   if(charge_type == "BSQ") {  tracked_charge = 0; }
