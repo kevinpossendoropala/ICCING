@@ -37,8 +37,12 @@ set(ICCING_ARCH "" CACHE STRING
 # gsl_spline2d / gsl_interp2d need GSL >= 2.0. Point CMake at a non-standard
 # install with -DGSL_ROOT_DIR=<prefix> or CMAKE_PREFIX_PATH.
 find_package(GSL 2.0 REQUIRED)
-# <omp.h> is included unconditionally, so OpenMP is required.
-find_package(OpenMP REQUIRED COMPONENTS CXX)
+# OpenMP only sizes the Green's-function interpolation for several threads; nothing runs in
+# parallel. Turn it off where the compiler has none (Apple Clang).
+option(ICCING_OPENMP "Build with OpenMP" ON)
+if(ICCING_OPENMP)
+  find_package(OpenMP REQUIRED COMPONENTS CXX)
+endif()
 
 #------------------------------------------------------------------------------
 # Compile settings shared by every ICCING target
@@ -91,7 +95,7 @@ add_custom_target(iccing_version
 target_sources(iccing_core PRIVATE ${ICCING_VERSION_FILE})
 add_dependencies(iccing_core iccing_version)
 target_link_libraries(iccing_core
-  PUBLIC GSL::gsl OpenMP::OpenMP_CXX
+  PUBLIC GSL::gsl $<$<BOOL:${ICCING_OPENMP}>:OpenMP::OpenMP_CXX>
   PRIVATE iccing_options)
 
 # Keep the conda/GSL library directories in the RPATH of the installed binary.
@@ -125,5 +129,5 @@ include(GNUInstallDirs)
 install(TARGETS iccing RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 message(STATUS "ICCING ${PROJECT_VERSION}: build type ${CMAKE_BUILD_TYPE}, "
-               "GSL ${GSL_VERSION}, OpenMP ${OpenMP_CXX_VERSION}, "
+               "GSL ${GSL_VERSION}, OpenMP ${ICCING_OPENMP} ${OpenMP_CXX_VERSION}, "
                "arch '${ICCING_ARCH}', LTO ${ICCING_LTO}, tests ${ICCING_BUILD_TESTS}")

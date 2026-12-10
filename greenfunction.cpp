@@ -2,6 +2,15 @@
 #include "functions.h"
 #include "error.h"
 
+//  OpenMP is optional (ICCING_OPENMP): the evaluations below are called from serial code, so
+//  each table needs one accelerator per thread only if a caller is ever parallelised
+#ifdef _OPENMP
+#include <omp.h>
+#else
+static int omp_get_max_threads() { return 1; }
+static int omp_get_thread_num() { return 0; }
+#endif
+
 using namespace std;
 
 
@@ -152,7 +161,9 @@ void GreensFunctions::SetupBackgroundAttractor()
   int NumberOfOpenMPThreads = omp_get_max_threads();
   EAcc = new gsl_interp_accel*[NumberOfOpenMPThreads];
 
+  #ifdef _OPENMP
   #pragma omp parallel for
+  #endif
   for(int i = 0; i < NumberOfOpenMPThreads; i++)
   {
       EAcc[i] = gsl_interp_accel_alloc();
@@ -211,7 +222,9 @@ void GreensFunctions::SetupGreensFunctions()
   FsvdXdTAcc = new gsl_interp_accel*[NumberOfOpenMPThreads];
   GsvdXdTAcc = new gsl_interp_accel*[NumberOfOpenMPThreads];
 
+  #ifdef _OPENMP
   #pragma omp parallel for
+  #endif
   for (int i = 0; i < NumberOfOpenMPThreads; i++)
   {
 

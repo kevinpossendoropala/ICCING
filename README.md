@@ -24,7 +24,7 @@ The physics and the algorithm are described in:
 - A C++17 compiler. Tested with GCC 13.3 (conda-forge) and Clang 19.
 - CMake 3.16 or newer.
 - GSL 2.0 or newer.
-- OpenMP.
+- OpenMP (optional, see `ICCING_OPENMP`).
 
 ## Build
 
@@ -40,6 +40,7 @@ The executable is `build/iccing`. `cmake --install build --prefix <dir>` copies 
 |---|---|---|
 | `CMAKE_BUILD_TYPE` | `Release` | `Debug` gives `-g -O0`, the flags of the old Makefile. |
 | `ICCING_ARCH` | empty | Passed to `-march` (for example `native`). The build turns off fused multiply-adds (`-ffp-contract=off`), so results do not depend on it; on an AMD EPYC 7763 `native` was no faster. |
+| `ICCING_OPENMP` | `ON` | Build with OpenMP. Nothing in ICCING runs in parallel, so `OFF` (for a compiler without OpenMP, such as Apple Clang) gives the same results. |
 | `ICCING_LTO` | `OFF` | Link-time optimisation; about 3% faster on a production event, same results. |
 | `GSL_ROOT_DIR` | unset | Prefix of a GSL install that CMake does not find on its own. |
 | `ICCING_BUILD_TESTS` | `OFF` | Build the tests (see [Tests](#tests)). |
