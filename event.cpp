@@ -156,7 +156,7 @@ Sample Event::GetGlue()
 //##########################################################################################
 double Event::GetOriginalEnergy()
 {
-  double e_tot;
+  double e_tot = 0;
 
   //  Get bounds of gluon using center point as defined by SampleEnergy
   //    Makes sure calculations are only done on points in initial_energy
@@ -184,7 +184,7 @@ double Event::GetOriginalEnergy()
 //##########################################################################################
 double Event::GetQs()
 {
-  double q_s;
+  double q_s = 0;
 
   //  Get bounds of gluon using center point as defined by SampleEnergy
   //    Makes sure calculations are only done on points in initial_energy
