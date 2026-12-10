@@ -66,10 +66,10 @@ no effect. ICCING still reads them, so older configs run, and warns that they ar
 build/iccing examples/iccing.conf
 ```
 
-This runs one Pb+Pb event from TRENTo (impact parameter 10 fm, 0.2 fm grid) with the simulation
-chain's settings, in a few seconds, and writes to `examples/output/`. Paths in the config are
-relative to the top of the repository. `examples/trento/trento.conf` records how the event was
-made.
+This runs one Pb+Pb event from TRENTo (impact parameter 10 fm, nucleon width 0.3 fm, 0.1 fm
+grid) with the simulation chain's settings, in a few seconds, and writes to `examples/output/`.
+Paths in the config are relative to the top of the repository. `examples/trento/trento.conf`
+records how the event was made.
 
 ## Random seed
 
