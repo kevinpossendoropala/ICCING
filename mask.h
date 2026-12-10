@@ -37,7 +37,6 @@ private:
   void UniformMask();
   void GaussianMask();
   void KernelMask();
-  void GreensFunctionMask();
   //__________________________________________________________________________________________
 
 public:
