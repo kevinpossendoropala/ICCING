@@ -37,13 +37,23 @@ find_package(GSL 2.0 REQUIRED)
 find_package(OpenMP REQUIRED COMPONENTS CXX)
 
 #------------------------------------------------------------------------------
-# Executable
+# Compile settings shared by every ICCING target
 #------------------------------------------------------------------------------
-# Keep the conda/GSL library directories in the RPATH of the installed binary.
-set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
+add_library(iccing_options INTERFACE)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  # Falling off the end of a non-void function is undefined behaviour and
+  # breaks optimised builds: make it a hard error.
+  target_compile_options(iccing_options INTERFACE -Wall -Werror=return-type)
+endif()
+if(ICCING_ARCH)
+  target_compile_options(iccing_options INTERFACE -march=${ICCING_ARCH})
+endif()
 
-add_executable(iccing
-  main.cpp
+#------------------------------------------------------------------------------
+# Library and executable
+#------------------------------------------------------------------------------
+# Everything but main() is in iccing_core, so tests can link it.
+add_library(iccing_core STATIC
   io.cpp
   event.cpp
   ecc.cpp
@@ -52,25 +62,25 @@ add_executable(iccing
   greenfunction.cpp
   mask.cpp
   functions.cpp
+  random.cpp
 )
-target_link_libraries(iccing PRIVATE GSL::gsl OpenMP::OpenMP_CXX)
+target_include_directories(iccing_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(iccing_core
+  PUBLIC GSL::gsl OpenMP::OpenMP_CXX
+  PRIVATE iccing_options)
+
+# Keep the conda/GSL library directories in the RPATH of the installed binary.
+set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
+
+add_executable(iccing main.cpp)
+target_link_libraries(iccing PRIVATE iccing_core iccing_options)
 target_compile_definitions(iccing PRIVATE ICCING_VERSION="${PROJECT_VERSION}")
-
-if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-  # Falling off the end of a non-void function is undefined behaviour and
-  # breaks optimised builds: make it a hard error.
-  target_compile_options(iccing PRIVATE -Wall -Werror=return-type)
-endif()
-
-if(ICCING_ARCH)
-  target_compile_options(iccing PRIVATE -march=${ICCING_ARCH})
-endif()
 
 if(ICCING_LTO)
   include(CheckIPOSupported)
   check_ipo_supported(RESULT _iccing_ipo_ok OUTPUT _iccing_ipo_msg LANGUAGES CXX)
   if(_iccing_ipo_ok)
-    set_property(TARGET iccing PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
+    set_property(TARGET iccing_core iccing PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
   else()
     message(WARNING "ICCING_LTO requested but not supported: ${_iccing_ipo_msg}")
   endif()

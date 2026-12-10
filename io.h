@@ -29,7 +29,7 @@
 //__________________________________________________________________________________________
 
 using namespace std;
-extern mt19937_64 get_random_number;
+#include "random.h"
 
 class IO
 {
