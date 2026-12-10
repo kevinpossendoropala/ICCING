@@ -12,6 +12,7 @@
 #include <map>
 #include <random>
 #include <ctime>
+#include <variant>
 //__________________________________________________________________________________________
 
 //__________________________________________________________________________________________
@@ -37,77 +38,33 @@ private:
 //##########################################################################################
 //  Configuration Parameters
 //##########################################################################################
-//    TO ADD CONFIG PARAMETER SEARCH THIS TAG: #CONFIGPARAM
-  enum ConfigParams
+//  Every config parameter is one row of ConfigTable() (io.cpp): its name, the older names
+//  it is also read under, the member it sets, its default, a description and its allowed
+//  values. Defaults, reading and run_parameters<N>.dat all come from it.
+//  To add a parameter: add its member here and one row to the table.
+  struct ConfigParam
   {
-    //  Equivalent to a data type with values that can be those inside
-    //  ConfigParams is used to identify parameters from config file
-    trentoinputdir,
-    quarkinputfile,
-    eosfile,
-    backgroundattractorfile,
-    greensfunctionsfile,
-    outputdir,
-    inputtype,
-    outputtype,
-    seed,
-
-    test,
-    subtest,
-    densityprofiletype,
-    greensevolution,
-
-    eventlabel,
-    firstevent,
-    lastevent,
-    repeatevent,
-    ta,
-    tb,
-
-    kappa,
-    rad,
-    qrad,
-    lambda,
-    perturbativeregime,
-    maxchargetoenergy,
-
-    dipolemodel,
-    alphas,
-    alphamin,
-    rmax,
-    lambdabym,
-    upchem,
-    downchem,
-    strangechem,
-    charmchem,
-
-    atrento,
-    schop,
-    upchop,
-    downchop,
-    strangechop,
-    charmchop,
-
-    gridmax,
-    gridstep,
-    tau0,
-    ethresh,
-    freezeoutthresh,
-    chargetype,
-    eccentricitytype,
-
-    backgroundpoints,
-    greensfunctionspoints,
-    greensfunctionschuncks,
-    cinfinity,
-    etaovers,
-    omegatilde,
-    tauhydro
-    //#CONFIGPARAM
+    string group;             //  heading the parameter is listed under
+    string name;              //  name ICCING writes (run_parameters, --print-defaults)
+    vector<string> aliases;   //  other names accepted when reading a config
+    variant<string IO::*, int IO::*, double IO::*> target;
+    string default_value;     //  written like a config value
+    string description;
+    vector<string> allowed = {};  //  allowed values in a config file; empty: any of the type
+    bool unused = false;      //  still read so old configs work, but has no effect
   };
+  static const vector<ConfigParam> &ConfigTable();
+  static const ConfigParam *FindParam(const string &key);
 
-  //  Maps values of ConfigParams to keyword strings used in config file
-  map<string, ConfigParams> mapConfigParams;
+  //  Sets a parameter from its text value, checking its type and allowed values; where
+  //  ("file:line") starts every error message
+  void SetParam(const ConfigParam &param, const string &value, const string &where);
+  //  A parameter's value written so that it reads back exactly ("" for an empty string)
+  string FormatValue(const ConfigParam &param) const;
+  //  Reads a config file: one "name value" per line, # starts a comment
+  void ReadConfig(const string &file);
+
+  IO();  //  Every parameter at its default
 
   //  File variables
   string trento_input_dir;
@@ -192,23 +149,16 @@ private:
   string charge_type; //  Flag for tracking BSQ or UDS charges
   string eccentricity_type;
 
-  int tracked_charge;
-  int current_event;  //  Tracks what event is being handled
-  int rep_event;  // Tracks which repetition of event the code is on
-  int grid_points;  // This is calculated to be 2*(grid_max/grid_step)
-  //#CONFIGPARAM
+  int tracked_charge = 0;
+  int current_event = 0;  //  Tracks what event is being handled
+  int rep_event = 0;  // Tracks which repetition of event the code is on
+  int grid_points = 0;  // This is calculated to be 2*(grid_max/grid_step)
 //__________________________________________________________________________________________
 
 //__________________________________________________________________________________________
 //##########################################################################################
 //  Internal Functions
 //##########################################################################################
-  //  Initializes map used to read config file
-  void Initialize();
-
-  //  Copy function for IO class, called by operator= and implicit copy functions
-	void CopyIO(const IO &e);
-
   // Convert event input to energy
   void ConvertEvent(vector<vector<double>> &input, double &total);
 
@@ -249,10 +199,6 @@ public:
 //  Basic Class Functions
 //##########################################################################################
   IO(string configFile);  //  Class constructor, must specify path to configuration file
-  ~IO();  //  Destructor, used to clear all data stored by class
-
-  IO(const IO &original); //  Implicit copy function, newIOObject(oldIOObject)
-  IO& operator=(const IO& original);  //  Defines what happens when you use = operator on class
 //__________________________________________________________________________________________
 
 //__________________________________________________________________________________________

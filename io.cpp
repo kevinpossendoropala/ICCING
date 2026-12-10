@@ -1,33 +1,390 @@
 #include "io.h"
 #include "error.h"
 
+#include <algorithm>
+#include <cctype>
+#include <charconv>
 #include <filesystem>
+#include <iomanip>
 #include <sstream>
 #include <system_error>
+#include <type_traits>
 
 //__________________________________________________________________________________________
 //##########################################################################################
-//  Read the value of config parameter key from input into target
-//    The whole whitespace-separated token must parse as the parameter's type, so that
-//    "0.3x" for a double or "1.5" for an integer is an error instead of being split.
+//  Config parameters
+//    One row per parameter: group, name, other names it is read under, member, default
+//    (written as in a config file), description, allowed values (empty: any value of the
+//    member's type) and, last, true for parameters that no longer do anything (still read,
+//    so that old configs run, with a warning).
+//    Defaults, reading and run_parameters<N>.dat all come from this table.
 //##########################################################################################
-template <typename T>
-static void ReadValue(istream &input, T &target, const string &key, const string &file)
+const vector<IO::ConfigParam> &IO::ConfigTable()
 {
-  string token;
-  if (!(input >> token))
-  {
-    Fatal("missing value for parameter '" + key + "' in config file '" + file + "'");
-  }
+  static const vector<ConfigParam> table = {
+    {"Input and output files", "trento_input_dir", {}, &IO::trento_input_dir, "",
+      "directory holding TRENTo's ic<N>.dat, TA<N>.dat and TB<N>.dat"},
+    {"Input and output files", "quark_input_file", {}, &IO::quark_input_file, "",
+      "quark chemistry table (GBW_Chemistry.dat)"},
+    {"Input and output files", "eos_file", {}, &IO::eos_file, "",
+      "equation of state table (derv21.dat)"},
+    {"Input and output files", "background_attractor_file", {}, &IO::background_attractor_file, "",
+      "background attractor table (BackgroundAttractorRTA.txt); greens_evolution 1 and 2"},
+    {"Input and output files", "greens_functions_file", {}, &IO::greens_functions_file, "",
+      "Green's function table (GreensFunctionsRTA_New.txt); greens_evolution 1 and 2"},
+    {"Input and output files", "output_dir", {}, &IO::output_dir, "",
+      "start of every output file name: a directory needs a trailing /"},
+    {"Input and output files", "input_type", {}, &IO::input_type, "1",
+      "TRENTo files: 0 full grid, 1 sparse", {"0", "1"}},
+    {"Input and output files", "output_type", {}, &IO::output_type, "1",
+      "output grids: 0 full grid, 1 sparse", {"0", "1"}},
 
-  istringstream parse(token);
-  T value;
-  if (!(parse >> value) || !(parse >> ws).eof())
+    {"Run", "seed", {"seed_"}, &IO::seed_, "0",
+      "random seed; 0 seeds from the clock, and run_parameters<N>.dat records the seed used"},
+    {"Run", "test", {"test_"}, &IO::test_, "",
+      "diagnostic run instead of a normal one; \"\" for a normal run",
+      {"\"\"", "GluonEnergyDist", "CorrelationFunction", "SingleQuark", "QuarkRatio",
+       "ConvertEvent", "hotspots", "SChop", "AllGlue"}},
+    {"Run", "sub_test", {}, &IO::sub_test, "",
+      "variant of a diagnostic run", {"\"\"", "SmoothProfile", "SingleChemistry"}},
+    {"Run", "density_profile_type", {}, &IO::density_profile_type, "Gaussian",
+      "spatial profile of a quark's deposit; Greens needs greens_evolution 1 or 2",
+      {"Uniform", "Gaussian", "Kernel", "Greens"}},
+    {"Run", "greens_evolution", {}, &IO::greens_evolution, "0",
+      "0 none, 1 evolve the background to tau_hydro, 2 also spread the quarks with Green's functions",
+      {"0", "1", "2"}},
+
+    {"Events", "event_label", {}, &IO::event_label, "", "no effect", {}, true},
+    {"Events", "first_event", {}, &IO::first_event, "0", "number of the first TRENTo event read"},
+    {"Events", "last_event", {}, &IO::last_event, "0", "number of the last TRENTo event read"},
+    {"Events", "repeat_event", {}, &IO::repeat_event, "0",
+      "samples every event this many extra times (outputs <N>_<k> instead of <N>)"},
+    {"Events", "t_a", {}, &IO::t_a, "0", "1: read TA<N>.dat and write it out", {"0", "1"}},
+    {"Events", "t_b", {}, &IO::t_b, "1",
+      "TB<N>.dat is always read, since the saturation scale Q_s is computed from T_B", {"1"}},
+
+    {"Gluons and quark pairs", "kappa", {"kappa_"}, &IO::kappa_, "1",
+      "saturation scale Q_s = kappa*sqrt(T_B)"},
+    {"Gluons and quark pairs", "gluon_radius", {"rad_"}, &IO::rad_, "0.5", "gluon radius (fm)"},
+    {"Gluons and quark pairs", "quark_radius", {"qrad_"}, &IO::qrad_, "0.5",
+      "quark radius (fm) of the Uniform, Gaussian and Kernel profiles"},
+    {"Gluons and quark pairs", "lambda", {"lambda_"}, &IO::lambda_, "1",
+      "gluon energies E are sampled from 1/E^lambda"},
+    {"Gluons and quark pairs", "perturbative_regime", {}, &IO::perturbative_regime, "1",
+      "a pair is placed only where each deposit is below perturbative_regime times the local energy; 1: no check"},
+    {"Gluons and quark pairs", "max_charge_to_energy", {}, &IO::max_charge_to_energy, "1",
+      "largest |charge density|/energy density (1/GeV) a pair may leave in a cell; 0: no limit"},
+
+    {"Quark pair splitting", "dipole_model", {}, &IO::dipole_model, "GBW",
+      "dipole model of the pair correlation", {"GBW", "MV"}},
+    {"Quark pair splitting", "alpha_s", {}, &IO::alpha_s, "0.3", "strong coupling"},
+    {"Quark pair splitting", "alpha_min", {}, &IO::alpha_min, "0.01",
+      "the quark's momentum fraction is sampled in [alpha_min, 1 - alpha_min]"},
+    {"Quark pair splitting", "r_max", {}, &IO::r_max, "1",
+      "the pair's separation is sampled in [0, r_max]"},
+    {"Quark pair splitting", "lambda_bym", {}, &IO::lambda_bym, "0", "Lambda of the MV model"},
+    {"Quark pair splitting", "up_chem", {}, &IO::up_chem, "0",
+      "fixed probability of a u pair; if all four *_chem are 0 they come from quark_input_file"},
+    {"Quark pair splitting", "down_chem", {}, &IO::down_chem, "0",
+      "fixed probability of a d pair (see up_chem)"},
+    {"Quark pair splitting", "strange_chem", {}, &IO::strange_chem, "0",
+      "fixed probability of an s pair (see up_chem)"},
+    {"Quark pair splitting", "charm_chem", {}, &IO::charm_chem, "0",
+      "fixed probability of a c pair (see up_chem)"},
+
+    {"Entropy to energy", "a_trento", {}, &IO::a_trento, "119",
+      "entropy density = a_trento * TRENTo density"},
+    {"Entropy to energy", "s_chop", {}, &IO::s_chop, "1e-19",
+      "cells with entropy density at or below s_chop get no energy"},
+    {"Entropy to energy", "up_chop", {}, &IO::up_chop, "0", "no effect", {}, true},
+    {"Entropy to energy", "down_chop", {}, &IO::down_chop, "0", "no effect", {}, true},
+    {"Entropy to energy", "strange_chop", {}, &IO::strange_chop, "0", "no effect", {}, true},
+    {"Entropy to energy", "charm_chop", {}, &IO::charm_chop, "0", "no effect", {}, true},
+
+    {"Green's function evolution", "background_points", {}, &IO::background_points, "0",
+      "no effect", {}, true},
+    {"Green's function evolution", "greens_functions_points", {}, &IO::greens_functions_points, "0",
+      "rows in each w-tilde block of greens_functions_file"},
+    {"Green's function evolution", "greens_functions_chunks", {"greens_functions_chuncks"},
+      &IO::greens_functions_chuncks, "0", "number of w-tilde blocks in greens_functions_file"},
+    {"Green's function evolution", "c_infinity", {}, &IO::c_infinity, "0",
+      "C_infinity of the attractor"},
+    {"Green's function evolution", "eta_over_s", {}, &IO::eta_over_s, "0",
+      "shear viscosity over entropy density of the evolution"},
+    {"Green's function evolution", "omega_tilde", {}, &IO::omega_tilde, "-1",
+      "w-tilde used for every cell; negative: computed for each cell"},
+    {"Green's function evolution", "tau_hydro", {}, &IO::tau_hydro, "0",
+      "time (fm/c) the evolution runs to"},
+
+    {"Grid and thresholds", "grid_max", {}, &IO::grid_max, "12",
+      "the grid spans [-grid_max, grid_max] in x and y (fm)"},
+    {"Grid and thresholds", "grid_step", {}, &IO::grid_step, "0.06", "grid spacing (fm)"},
+    {"Grid and thresholds", "tau_0", {}, &IO::tau_0, "0.6", "initial time (fm/c)"},
+    {"Grid and thresholds", "e_thresh", {}, &IO::e_thresh, "0.25",
+      "smallest gluon energy (GeV) that makes a quark pair"},
+    {"Grid and thresholds", "freezeout_thresh", {}, &IO::freezeout_thresh, "0",
+      "if not 0, e_thresh = freezeout_thresh*pi*gluon_radius^2*tau_0"},
+    {"Grid and thresholds", "charge_type", {}, &IO::charge_type, "BSQ",
+      "charges tracked: BSQ (baryon, strangeness, electric) or UDS (quark flavours)",
+      {"BSQ", "UDS"}},
+    {"Grid and thresholds", "eccentricity_type", {}, &IO::eccentricity_type, "COM",
+      "eccentricity reference: COM centre of mass, COC centre of each sign of charge",
+      {"COM", "COC"}},
+  };
+  return table;
+}
+//__________________________________________________________________________________________
+
+//__________________________________________________________________________________________
+//##########################################################################################
+//  Look a parameter up by its name or one of its other names; nullptr if there is none
+//##########################################################################################
+const IO::ConfigParam *IO::FindParam(const string &key)
+{
+  for (const ConfigParam &param : ConfigTable())
   {
-    Fatal("invalid value '" + token + "' for parameter '" + key + "' in config file '"
-          + file + "'");
+    if (param.name == key
+        || find(param.aliases.begin(), param.aliases.end(), key) != param.aliases.end())
+    {
+      return &param;
+    }
   }
-  target = value;
+  return nullptr;
+}
+//__________________________________________________________________________________________
+
+//__________________________________________________________________________________________
+//##########################################################################################
+//  Helpers for reading and writing config values
+//##########################################################################################
+//  Number of single-character edits that turn a into b
+static size_t EditDistance(const string &a, const string &b)
+{
+  vector<size_t> row(b.size() + 1);
+  for (size_t j = 0; j <= b.size(); j++) { row[j] = j; }
+  for (size_t i = 1; i <= a.size(); i++)
+  {
+    size_t diagonal = row[0];
+    row[0] = i;
+    for (size_t j = 1; j <= b.size(); j++)
+    {
+      const size_t above = row[j];
+      row[j] = min({row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] == b[j - 1] ? 0 : 1)});
+      diagonal = above;
+    }
+  }
+  return row[b.size()];
+}
+
+//  Splits a config line into tokens: whitespace separates them, a token that starts with #
+//  starts a comment, and "..." is one token that may be empty or hold spaces
+static vector<string> SplitConfigLine(const string &line, const string &where)
+{
+  vector<string> tokens;
+  size_t i = 0;
+  while (true)
+  {
+    while (i < line.size() && isspace(static_cast<unsigned char>(line[i]))) { i++; }
+    if (i == line.size() || line[i] == '#') { break; }
+
+    if (line[i] == '"')
+    {
+      const size_t close = line.find('"', i + 1);
+      if (close == string::npos)
+      {
+        Fatal(where + ": no closing \" in '" + line + "'");
+      }
+      tokens.push_back(line.substr(i + 1, close - i - 1));
+      i = close + 1;
+      if (i < line.size() && !isspace(static_cast<unsigned char>(line[i])))
+      {
+        Fatal(where + ": text right after a closing \" in '" + line + "'");
+      }
+    }
+    else
+    {
+      size_t end = i;
+      while (end < line.size() && !isspace(static_cast<unsigned char>(line[end]))) { end++; }
+      tokens.push_back(line.substr(i, end - i));
+      i = end;
+    }
+  }
+  return tokens;
+}
+
+//  A string value as a config file token: quoted when empty or when it would not read back
+static string QuoteIfNeeded(const string &value)
+{
+  const bool needs_quotes = value.empty() || value[0] == '#' || value[0] == '"'
+    || any_of(value.begin(), value.end(), [](char c) { return isspace(static_cast<unsigned char>(c)); });
+  return needs_quotes ? "\"" + value + "\"" : value;
+}
+
+static string JoinValues(const vector<string> &values)
+{
+  string joined;
+  for (size_t i = 0; i < values.size(); i++)
+  {
+    joined += (i == 0 ? "" : ", ") + values[i];
+  }
+  return joined;
+}
+//__________________________________________________________________________________________
+
+//__________________________________________________________________________________________
+//##########################################################################################
+//  Set a parameter from its text value
+//    Numbers must be the whole token ("0.3x" or, for an integer, "1.5" is an error), and
+//    a parameter with allowed values must take one of them.
+//##########################################################################################
+void IO::SetParam(const ConfigParam &param, const string &value, const string &where)
+{
+  visit([&](auto member)
+  {
+    using T = remove_reference_t<decltype(this->*member)>;
+    if constexpr (is_same_v<T, string>)
+    {
+      this->*member = value;
+    }
+    else
+    {
+      istringstream parse(value);
+      T parsed;
+      if (!(parse >> parsed) || !(parse >> ws).eof())
+      {
+        Fatal(where + ": " + param.name + " needs " + (is_same_v<T, int> ? "an integer" : "a number")
+              + ", not '" + value + "'");
+      }
+      this->*member = parsed;
+    }
+  }, param.target);
+
+  if (!param.allowed.empty()
+      && find(param.allowed.begin(), param.allowed.end(), FormatValue(param)) == param.allowed.end())
+  {
+    Fatal(where + ": " + param.name + " must be "
+          + (param.allowed.size() == 1 ? param.allowed[0] : "one of " + JoinValues(param.allowed))
+          + ", not '" + value + "' (" + param.description + ")");
+  }
+}
+//__________________________________________________________________________________________
+
+//__________________________________________________________________________________________
+//##########################################################################################
+//  A parameter's current value as a config file token that reads back to the same value
+//##########################################################################################
+string IO::FormatValue(const ConfigParam &param) const
+{
+  return visit([&](auto member) -> string
+  {
+    const auto &value = this->*member;
+    using T = decay_t<decltype(value)>;
+    if constexpr (is_same_v<T, string>)
+    {
+      return QuoteIfNeeded(value);
+    }
+    else if constexpr (is_same_v<T, int>)
+    {
+      return to_string(value);
+    }
+    else
+    {
+      //  Shortest text that reads back to exactly this double
+      char buffer[32];
+      const to_chars_result result = to_chars(buffer, buffer + sizeof(buffer), value);
+      return string(buffer, result.ptr);
+    }
+  }, param.target);
+}
+//__________________________________________________________________________________________
+
+//__________________________________________________________________________________________
+//##########################################################################################
+//  Read a config file
+//    One "name value" pair per line; blank lines and everything from a # that starts a
+//    token are ignored. Unknown names, missing or extra values and values of the wrong type
+//    stop the run with the file and line; a parameter set twice keeps the later value.
+//##########################################################################################
+void IO::ReadConfig(const string &file)
+{
+  ifstream input;
+  OpenInput(input, file, "config file");
+
+  map<const ConfigParam *, int> set_on_line;  //  line each parameter was last set on
+  string line;
+  int line_number = 0;
+  while (getline(input, line))
+  {
+    line_number++;
+    const string where = file + ":" + to_string(line_number);
+    const vector<string> tokens = SplitConfigLine(line, where);
+    if (tokens.empty()) { continue; }
+
+    const string &key = tokens[0];
+    const ConfigParam *param = FindParam(key);
+    if (param == nullptr)
+    {
+      //  Suggest the closest name, if one is close enough to be a likely typo
+      string closest;
+      size_t closest_distance = 4;
+      for (const ConfigParam &candidate : ConfigTable())
+      {
+        vector<string> names = candidate.aliases;
+        names.push_back(candidate.name);
+        for (const string &name : names)
+        {
+          const size_t distance = EditDistance(key, name);
+          if (distance < closest_distance && distance < name.size()/2)
+          {
+            closest = name;
+            closest_distance = distance;
+          }
+        }
+      }
+      Fatal(where + ": unknown parameter '" + key + "'"
+            + (closest.empty() ? "" : " (did you mean '" + closest + "'?)"));
+    }
+    if (tokens.size() == 1)
+    {
+      Fatal(where + ": no value for " + key + " (write \"\" for an empty one)");
+    }
+    if (tokens.size() > 2)
+    {
+      Fatal(where + ": more than one value for " + key + ": '" + tokens[2]
+            + "' (a comment starts with #)");
+    }
+
+    if (param->unused)
+    {
+      Warn(where + ": " + key + " has no effect and is ignored");
+    }
+    const auto previous = set_on_line.find(param);
+    if (previous != set_on_line.end())
+    {
+      Warn(where + ": " + key + " is set again (line " + to_string(previous->second)
+           + "); this value is used");
+    }
+    set_on_line[param] = line_number;
+
+    SetParam(*param, tokens[1], where);
+  }
+  if (input.bad())
+  {
+    Fatal("cannot read config file '" + file + "'");
+  }
+}
+//__________________________________________________________________________________________
+
+//__________________________________________________________________________________________
+//##########################################################################################
+//  Default constructor: every parameter at its default
+//##########################################################################################
+IO::IO()
+{
+  for (const ConfigParam &param : ConfigTable())
+  {
+    SetParam(param, param.default_value, "default " + param.name);
+  }
 }
 //__________________________________________________________________________________________
 
@@ -36,103 +393,9 @@ static void ReadValue(istream &input, T &target, const string &key, const string
 //  Class constructor
 //    Reads in config file and initializes variables
 //##########################################################################################
-IO::IO(string configFile)
+IO::IO(string configFile) : IO()
 {
-  Initialize(); // Initialze config params and map for reading in config params
-
-  //  config input stream
-  ifstream input;
-  OpenInput(input, configFile, "config file");
-
-  string var_type;  //  Used to record parameter type read from file
-  //******************************************************************************************
-  //  Loop through config file
-  //******************************************************************************************
-  while (input >> var_type)  //  Read parameter type
-	{
-    //  Look the parameter up without inserting it: operator[] would add unknown keys with
-    //  the first enum value and silently read their value into trento_input_dir
-    map<string, ConfigParams>::const_iterator param = mapConfigParams.find(var_type);
-    if (param == mapConfigParams.end())
-    {
-      Fatal("unknown parameter '" + var_type + "' in config file '" + configFile + "'");
-    }
-
-    //  Switch through the possible parameter types
-    //  uses var_type as key to map then reads value to class variable
-    switch(param->second)
-    {
-      //  case ConfigParam (Does var_type map to ConfigParam?)
-      //  ReadValue(input, input_var, ...) (Read in value of var_type, checked)
-      //  break; (Stop checking switch and move on)
-      case trentoinputdir: ReadValue(input, trento_input_dir, var_type, configFile); break;
-      case quarkinputfile: ReadValue(input, quark_input_file, var_type, configFile); break;
-      case eosfile: ReadValue(input, eos_file, var_type, configFile); break;
-      case backgroundattractorfile: ReadValue(input, background_attractor_file, var_type, configFile); break;
-      case greensfunctionsfile: ReadValue(input, greens_functions_file, var_type, configFile); break;
-      case outputdir:  ReadValue(input, output_dir, var_type, configFile); break;
-      case inputtype: ReadValue(input, input_type, var_type, configFile); break;
-      case outputtype:  ReadValue(input, output_type, var_type, configFile); break;
-      case seed: ReadValue(input, seed_, var_type, configFile); break;
-
-      case test: ReadValue(input, test_, var_type, configFile); break;
-      case subtest: ReadValue(input, sub_test, var_type, configFile); break;
-      case densityprofiletype: ReadValue(input, density_profile_type, var_type, configFile); break;
-      case greensevolution: ReadValue(input, greens_evolution, var_type, configFile); break;
-
-      case eventlabel: ReadValue(input, event_label, var_type, configFile); break;
-      case firstevent: ReadValue(input, first_event, var_type, configFile); break;
-      case lastevent: ReadValue(input, last_event, var_type, configFile); break;
-      case repeatevent: ReadValue(input, repeat_event, var_type, configFile); break;
-      case ta:  ReadValue(input, t_a, var_type, configFile); break;
-      case tb:  ReadValue(input, t_b, var_type, configFile); break;
-
-      case kappa:  ReadValue(input, kappa_, var_type, configFile); break;
-      case rad:  ReadValue(input, rad_, var_type, configFile); break;
-      case qrad:  ReadValue(input, qrad_, var_type, configFile); break;
-      case lambda:  ReadValue(input, lambda_, var_type, configFile); break;
-      case perturbativeregime: ReadValue(input, perturbative_regime, var_type, configFile); break;
-      case maxchargetoenergy: ReadValue(input, max_charge_to_energy, var_type, configFile); break;
-
-      case dipolemodel:  ReadValue(input, dipole_model, var_type, configFile); break;
-      case alphas:  ReadValue(input, alpha_s, var_type, configFile); break;
-      case alphamin:  ReadValue(input, alpha_min, var_type, configFile); break;
-      case rmax:  ReadValue(input, r_max, var_type, configFile); break;
-      case lambdabym: ReadValue(input, lambda_bym, var_type, configFile); break;
-      case upchem:  ReadValue(input, up_chem, var_type, configFile); break;
-      case downchem:  ReadValue(input, down_chem, var_type, configFile); break;
-      case strangechem:  ReadValue(input, strange_chem, var_type, configFile); break;
-      case charmchem:  ReadValue(input, charm_chem, var_type, configFile); break;
-
-      case atrento:  ReadValue(input, a_trento, var_type, configFile); break;
-      case schop:  ReadValue(input, s_chop, var_type, configFile); break;
-      case upchop:  ReadValue(input, up_chop, var_type, configFile); break;
-      case downchop:  ReadValue(input, down_chop, var_type, configFile); break;
-      case strangechop:  ReadValue(input, strange_chop, var_type, configFile); break;
-      case charmchop:  ReadValue(input, charm_chop, var_type, configFile); break;
-
-      case backgroundpoints: ReadValue(input, background_points, var_type, configFile); break;
-      case greensfunctionspoints: ReadValue(input, greens_functions_points, var_type, configFile); break;
-      case greensfunctionschuncks: ReadValue(input, greens_functions_chuncks, var_type, configFile); break;
-      case cinfinity: ReadValue(input, c_infinity, var_type, configFile); break;
-      case etaovers: ReadValue(input, eta_over_s, var_type, configFile); break;
-      case omegatilde: ReadValue(input, omega_tilde, var_type, configFile); break;
-      case tauhydro: ReadValue(input, tau_hydro, var_type, configFile); break;
-
-      case gridmax: ReadValue(input, grid_max, var_type, configFile); break;
-      case gridstep:  ReadValue(input, grid_step, var_type, configFile); break;
-      case tau0:  ReadValue(input, tau_0, var_type, configFile); break;
-      case ethresh:  ReadValue(input, e_thresh, var_type, configFile); break;
-      case freezeoutthresh:  ReadValue(input, freezeout_thresh, var_type, configFile); break;
-      case chargetype:  ReadValue(input, charge_type, var_type, configFile); break;
-      case eccentricitytype:  ReadValue(input, eccentricity_type, var_type, configFile); break;
-
-      //  Every key in mapConfigParams needs a case above
-      default: Fatal("parameter '" + var_type + "' is recognised but not handled"); break;
-
-      //#CONFIGPARAM
-    }// End of switch
-  }// End of while loop
+  ReadConfig(configFile);
 
   //  seed_ 0 means "seed from the clock"; the value used is written to run_parameters
   if (seed_ == 0)
@@ -141,11 +404,6 @@ IO::IO(string configFile)
   }
   get_random_number.seed(seed_);  //  Set random seed from input or timestamp
 
-  //  Green's function evolution: 0 off, 1 background evolution only, 2 with Green's functions
-  if (greens_evolution < 0 || greens_evolution > 2)
-  {
-    Fatal("greens_evolution must be 0, 1 or 2, not " + to_string(greens_evolution));
-  }
   //  The Green's functions are evaluated at distance/(tau_hydro - tau_0): with no evolution
   //  time every point gives inf, and the point itself 0/0 = NaN in the densities
   //  The "Greens" quark profile is sized by the evolution time, so it needs mode 1 or 2
@@ -165,24 +423,13 @@ IO::IO(string configFile)
     Fatal("greens_evolution 2 needs tau_hydro > tau_0 (tau_0 = " + to_string(tau_0)
           + ", tau_hydro = " + to_string(tau_hydro) + ")");
   }
-  //  t_a only switches reading and writing T_A; T_B is always needed, because the
-  //  saturation scale of every gluon is computed from it (Event::GetGlue)
-  if (t_a != 0 && t_a != 1)
-  {
-    Fatal("t_a must be 0 or 1, not " + to_string(t_a));
-  }
-  if (t_b != 1)
-  {
-    Fatal("t_b must be 1: the saturation scale Q_s is computed from T_B, so the T_B file is always read");
-  }
   if (max_charge_to_energy < 0)
   {
     Fatal("max_charge_to_energy must be 0 (no limit) or positive, not " + to_string(max_charge_to_energy));
   }
 
-  //  Setting flag for type of charge tracked
-  if(charge_type == "BSQ") {  tracked_charge = 0; }
-  else if (charge_type == "UDS") {  tracked_charge = 1; }
+  //  Setting flag for type of charge tracked (the table allows only BSQ and UDS)
+  tracked_charge = (charge_type == "UDS") ? 1 : 0;
 
   current_event = first_event;  //  Set current_event to first_event
 
@@ -217,332 +464,30 @@ IO::IO(string configFile)
 
 //__________________________________________________________________________________________
 //##########################################################################################
-//  Class Destructor
-//##########################################################################################
-IO::~IO()
-{
-
-}
-//__________________________________________________________________________________________
-
-//__________________________________________________________________________________________
-//##########################################################################################
-//  IO Copy Function
-//##########################################################################################
-void IO::CopyIO(const IO &e)
-{
-  trento_input_dir = e.trento_input_dir;
-  quark_input_file = e.quark_input_file;
-  eos_file = e.eos_file;
-  background_attractor_file = e.background_attractor_file;
-  greens_functions_file = e.greens_functions_file;
-  output_dir = e.output_dir;
-  input_type = e.input_type;
-  output_type = e.output_type;
-  seed_ = e.seed_;
-
-  test_ = e.test_;
-  sub_test = e.sub_test;
-  density_profile_type = e.density_profile_type;
-  greens_evolution = e.greens_evolution;
-
-  event_label = e.event_label;
-  first_event = e.first_event;
-  last_event = e.last_event;
-  repeat_event = e.repeat_event;
-  t_a = e.t_a;
-  t_b = e.t_b;
-
-  kappa_ = e.kappa_;
-  rad_ = e.rad_;
-  qrad_ = e.qrad_;
-  lambda_ = e.lambda_;
-  perturbative_regime = e.perturbative_regime;
-  max_charge_to_energy = e.max_charge_to_energy;
-
-  dipole_model = e.dipole_model;
-  alpha_s = e.alpha_s;
-  alpha_min = e.alpha_min;
-  r_max = e.r_max;
-  lambda_bym = e.lambda_bym;
-  up_chem = e.up_chem;
-  down_chem = e.down_chem;
-  strange_chem = e.strange_chem;
-  charm_chem = e.charm_chem;
-
-  a_trento = e.a_trento;
-  s_chop = e.s_chop;
-  up_chop = e.up_chop;
-  down_chop = e.down_chop;
-  strange_chop = e.strange_chop;
-  charm_chop = e.charm_chop;
-
-  background_points = e.background_points;
-  greens_functions_points = e.greens_functions_points;
-  greens_functions_chuncks = e.greens_functions_chuncks;
-  c_infinity = e.c_infinity;
-  eta_over_s = e.eta_over_s;
-  omega_tilde = e.omega_tilde;
-  tau_hydro = e.tau_hydro;
-
-  grid_max = e.grid_max;
-  grid_step = e.grid_step;
-  tau_0 = e.tau_0;
-  e_thresh = e.e_thresh;
-  freezeout_thresh = e.freezeout_thresh;
-  charge_type = e.charge_type;
-  eccentricity_type = e.eccentricity_type;
-  //#CONFIGPARAM
-
-  tracked_charge = e.tracked_charge;
-  current_event = e.current_event;
-  grid_points = e.grid_points;
-}
-//__________________________________________________________________________________________
-
-//__________________________________________________________________________________________
-//##########################################################################################
-//  Implicit Copy
-//##########################################################################################
-IO::IO(const IO &original)
-{
-  CopyIO(original);
-}
-//__________________________________________________________________________________________
-
-//__________________________________________________________________________________________
-//##########################################################################################
-//  Overide operator=
-//##########################################################################################
-IO& IO::operator= (const IO& original)
-{
-	CopyIO(original);
-	return *this;
-}
-//__________________________________________________________________________________________
-
-//__________________________________________________________________________________________
-//##########################################################################################
-// Initialze variables and map
-//##########################################################################################
-void IO::Initialize()
-{
-  //******************************************************************************************
-  //  Set variables to default values
-  //******************************************************************************************
-  trento_input_dir = "";
-  quark_input_file = "";
-  eos_file = "";
-  background_attractor_file = "";
-  greens_functions_file = "";
-  output_dir = "";
-  input_type = 1;
-  output_type = 1;
-  seed_ = 0;
-
-  test_ = "";
-  sub_test = "";
-  density_profile_type = "Gaussian";
-  greens_evolution = 0;
-
-  event_label = "";
-  first_event = 0;
-  last_event = 0;
-  repeat_event = 0;
-  t_a = 0;
-  t_b = 1;
-
-  kappa_ = 1.0;
-  rad_ = 0.5;
-  qrad_ = 0.5;
-  lambda_ = 1.0;
-  perturbative_regime = 1.0;
-  max_charge_to_energy = 1.0;  //  1/GeV; 0 switches the limit off
-
-  dipole_model = "";
-  alpha_s = 0.3;
-  alpha_min = 0.01;
-  r_max = 1.0;
-  lambda_bym = 0.0;
-  up_chem = 0.0;
-  down_chem = 0.0;
-  strange_chem = 0.0;
-  charm_chem = 0.0;
-
-  a_trento = 119.0;
-  s_chop = 10.0E-20;
-  up_chop = 0.0;
-  down_chop = 0.0;
-  strange_chop = 0.0;
-  charm_chop = 0.0;
-
-  background_points = 0;
-  greens_functions_points = 0;
-  greens_functions_chuncks = 0;
-  c_infinity = 0.0;
-  eta_over_s = 0.0;
-  omega_tilde = -1.0;
-  tau_hydro = 0.0;
-
-  grid_max = 12.0;
-  grid_step = 0.06;
-  tau_0 = 0.6;
-  e_thresh = 0.25;
-  freezeout_thresh = 0.0;
-  charge_type = "BSQ";
-  eccentricity_type = "COM";
-  //#CONFIGPARAM
-
-  tracked_charge = 0;
-  rep_event = 0;
-  current_event = 0;
-  grid_points = 0;
-
-  //******************************************************************************************
-  //  Initialze map for reading in config file
-  //******************************************************************************************
-  mapConfigParams["trento_input_dir"] = trentoinputdir;
-  mapConfigParams["quark_input_file"] = quarkinputfile;
-  mapConfigParams["eos_file"] = eosfile;
-  mapConfigParams["background_attractor_file"] = backgroundattractorfile;
-  mapConfigParams["greens_functions_file"] = greensfunctionsfile;
-  mapConfigParams["output_dir"] = outputdir;
-  mapConfigParams["input_type"] = inputtype;
-  mapConfigParams["output_type"] = outputtype;
-  mapConfigParams["seed_"] = seed;
-
-  mapConfigParams["test_"] = test;
-  mapConfigParams["sub_test"] = subtest;
-  mapConfigParams["density_profile_type"] = densityprofiletype;
-  mapConfigParams["greens_evolution"] = greensevolution;
-
-  mapConfigParams["event_label"] = eventlabel;
-  mapConfigParams["first_event"] = firstevent;
-  mapConfigParams["last_event"] = lastevent;
-  mapConfigParams["repeat_event"] = repeatevent;
-  mapConfigParams["t_a"] = ta;
-  mapConfigParams["t_b"] = tb;
-
-  mapConfigParams["kappa_"] = kappa;
-  mapConfigParams["rad_"] = rad;
-  mapConfigParams["qrad_"] = qrad;
-  mapConfigParams["lambda_"] = lambda;
-  mapConfigParams["perturbative_regime"] = perturbativeregime;
-  mapConfigParams["max_charge_to_energy"] = maxchargetoenergy;
-
-  mapConfigParams["dipole_model"] = dipolemodel;
-  mapConfigParams["alpha_s"] = alphas;
-  mapConfigParams["alpha_min"] = alphamin;
-  mapConfigParams["r_max"] = rmax;
-  mapConfigParams["lambda_bym"] = lambdabym;
-  mapConfigParams["up_chem"] = upchem;
-  mapConfigParams["down_chem"] = downchem;
-  mapConfigParams["strange_chem"] = strangechem;
-  mapConfigParams["charm_chem"] = charmchem;
-
-  mapConfigParams["a_trento"] = atrento;
-  mapConfigParams["s_chop"] = schop;
-  mapConfigParams["up_chop"] = upchop;
-  mapConfigParams["down_chop"] = downchop;
-  mapConfigParams["strange_chop"] = strangechop;
-  mapConfigParams["charm_chop"] = charmchop;
-
-  mapConfigParams["background_points"] = backgroundpoints;
-  mapConfigParams["greens_functions_points"] = greensfunctionspoints;
-  mapConfigParams["greens_functions_chuncks"] = greensfunctionschuncks;
-  mapConfigParams["c_infinity"] = cinfinity;
-  mapConfigParams["eta_over_s"] = etaovers;
-  mapConfigParams["omega_tilde"] = omegatilde;
-  mapConfigParams["tau_hydro"] = tauhydro;
-
-  mapConfigParams["grid_max"] = gridmax;
-  mapConfigParams["grid_step"] = gridstep;
-  mapConfigParams["tau_0"] = tau0;
-  mapConfigParams["e_thresh"] = ethresh;
-  mapConfigParams["freezeout_thresh"] = freezeoutthresh;
-  mapConfigParams["charge_type"] = chargetype;
-  mapConfigParams["eccentricity_type"] = eccentricitytype;
-  //#CONFIGPARAM
-}
-//__________________________________________________________________________________________
-
-//__________________________________________________________________________________________
-//##########################################################################################
 // Copy config file to ICCING output folder for future reference
 //##########################################################################################
 void IO::OutputConfig(string file_name)
 {
-  ofstream output;
-  output.open(file_name);
+  ofstream output(file_name);
+  if (!output.is_open())
+  {
+    Fatal("cannot write '" + file_name + "'");
+  }
 
-  output
-    << "trento_input_dir " << trento_input_dir
-    << "\noutput_dir " << output_dir
-    << "\ninput_type " << input_type
-    << "\noutput_type " << output_type
-    << "\nseed_ " << seed_
-    << "\ntest_ " << test_
-    << "\nsub_test " << sub_test
-    << "\ndensity_profile_type " << density_profile_type
-    << "\ngreens_evolution " << greens_evolution;
-
-  output
-    << "\n\nevent_label " << event_label
-    << "\nfirst_event " << first_event
-    << "\nlast_event " << last_event
-    << "\nrepeat_event " << repeat_event
-    << "\nt_a " << t_a
-    << "\nt_b " << t_b;
-
-  output
-    << "\n\nkappa_ " << kappa_
-    << "\nrad_ " << rad_
-    << "\nqrad_ " << qrad_
-    << "\nlambda_ " << lambda_
-    << "\nperturbative_regime " << perturbative_regime
-    << "\nmax_charge_to_energy " << max_charge_to_energy;
-
-  output
-    << "\n\ndipole_model " << dipole_model
-    << "\nalpha_s " << alpha_s
-    << "\nalpha_min " << alpha_min
-    << "\nr_max " << r_max
-    << "\nlambda_bym " << lambda_bym
-    << "\nup_chem " << up_chem
-    << "\ndown_chem " << down_chem
-    << "\nstrange_chem " << strange_chem
-    << "\ncharm_chem " << charm_chem;
-
-  output
-    << "\n\na_trento " << a_trento
-    << "\ns_chop " << s_chop
-    << "\nup_chop " << up_chop
-    << "\ndown_chop " << down_chop
-    << "\nstrange_chop " << strange_chop
-    << "\ncharm_chop " << charm_chop;
-
-    output
-      << "\n\nbackground_attractor_file " << background_attractor_file
-      << "\ngreens_functions_file " << greens_functions_file
-      << "\nbackground_points " << background_points
-      << "\ngreens_functions_points " << greens_functions_points
-      << "\ngreens_functions_chuncks " << greens_functions_chuncks
-      << "\nc_infinity " << c_infinity
-      << "\neta_over_s " << eta_over_s
-      << "\nomega_tilde " << omega_tilde
-      << "\ntau_hydro " << tau_hydro;
-
-  output
-    << "\ngrid_max " << grid_max
-    << "\ngrid_step " << grid_step
-    << "\ntau_0 " << tau_0
-    << "\ne_thresh " << e_thresh
-    << "\nfreezeout_thresh " << freezeout_thresh
-    << "\neccentricity_type " << eccentricity_type
-    << "\ncharge_type " << charge_type;
-    //#CONFIGPARAM
-
-    output.close();
+  //  Every parameter that has an effect, so that the file can be read back as the config of
+  //  this run; seed is the seed used, also when the config asked for 0 (the clock)
+  output << "# Parameters of this ICCING run; this file is a config that repeats the run\n";
+  string group;
+  for (const ConfigParam &param : ConfigTable())
+  {
+    if (param.unused) { continue; }
+    if (param.group != group)
+    {
+      group = param.group;
+      output << "\n# " << group << '\n';
+    }
+    output << left << setw(26) << param.name << ' ' << FormatValue(param) << '\n';
+  }
 }
 //__________________________________________________________________________________________
 
