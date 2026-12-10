@@ -31,7 +31,6 @@ t_a 0
 t_b 1
 background_attractor_file # <path to BackgroundAttractorRTA.txt>
 greens_functions_file # <path to GreensFunctionsRTA_New.txt>
-background_points 10146
 greens_functions_points 128
 greens_functions_chuncks 400
 c_infinity 0.8846609

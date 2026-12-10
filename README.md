@@ -60,6 +60,17 @@ no effect. ICCING still reads them, so older configs run, and warns that they ar
   used, under the newer names. It is itself a config: passing it back repeats the run (change
   its `output_dir` to keep the first run's files).
 
+## Example
+
+```bash
+build/iccing examples/iccing.conf
+```
+
+This runs one Pb+Pb event from TRENTo (impact parameter 10 fm, 0.2 fm grid) with the simulation
+chain's settings, in a few seconds, and writes to `examples/output/`. Paths in the config are
+relative to the top of the repository. `examples/trento/trento.conf` records how the event was
+made.
+
 ## Random seed
 
 ICCING draws all its random numbers from one `std::mt19937_64` engine. The engine is seeded

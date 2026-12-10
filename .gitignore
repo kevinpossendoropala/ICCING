@@ -7,3 +7,6 @@ compile_commands.json
 *.o
 bin/*.o
 /iccing
+
+# Output of the example (build/iccing examples/iccing.conf)
+examples/output/
