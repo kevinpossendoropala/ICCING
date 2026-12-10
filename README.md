@@ -59,8 +59,8 @@ Some parameters have a newer name and an older one, and both are read:
 no effect. ICCING still reads them, so older configs run, and warns that they are ignored.
 
 - Paths are used as written. Relative paths resolve against the working directory.
-- `trento_input_dir` and `output_dir` must end with `/`.
-- ICCING creates the output directory if it does not exist.
+- `trento_input_dir` and `output_dir` are directories, with or without a trailing `/`.
+  ICCING creates `output_dir` if it does not exist.
 - For each event N, ICCING reads `ic<N>.dat` and `TB<N>.dat` (plus `TA<N>.dat` when
   `t_a 1`) from `trento_input_dir`. It writes `densities<N>.dat`, the eccentricity files and
   `run_parameters<N>.dat` to `output_dir`.

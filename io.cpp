@@ -33,7 +33,7 @@ const vector<IO::ConfigParam> &IO::ConfigTable()
     {"Input and output files", "greens_functions_file", {}, &IO::greens_functions_file, "",
       "Green's function table (GreensFunctionsRTA_New.txt); greens_evolution 1 and 2"},
     {"Input and output files", "output_dir", {}, &IO::output_dir, "",
-      "start of every output file name: a directory needs a trailing /"},
+      "directory the outputs are written to; created if missing"},
     {"Input and output files", "input_type", {}, &IO::input_type, "1",
       "TRENTo files: 0 full grid, 1 sparse", {"0", "1"}},
     {"Input and output files", "output_type", {}, &IO::output_type, "1",
@@ -495,6 +495,15 @@ IO::IO(string configFile) : IO()
   ReadConfig(configFile);
   CheckConfig();
 
+  //  Both are directories that file names are appended to, so "out" means "out/"
+  for (string *directory : {&trento_input_dir, &output_dir})
+  {
+    if (!directory->empty() && directory->back() != '/')
+    {
+      *directory += '/';
+    }
+  }
+
   //  seed_ 0 means "seed from the clock"; the value used is written to run_parameters
   if (seed_ == 0)
   {
@@ -517,16 +526,14 @@ IO::IO(string configFile) : IO()
     e_thresh = freezeout_thresh*M_PI*pow(rad_, 2)*tau_0*1;
   }
 
-  //  Output file names are output_dir + name, so the directory to create is the parent of
-  //  output_dir + name: "out/" gives "out", and a prefix such as "out/run1_" also gives "out"
-  const filesystem::path output_parent = filesystem::path(output_dir + "x").parent_path();
-  if (!output_parent.empty())
+  //  Create the output directory ("" is the working directory)
+  if (!output_dir.empty())
   {
     error_code error;
-    filesystem::create_directories(output_parent, error);
-    if (!filesystem::is_directory(output_parent))
+    filesystem::create_directories(output_dir, error);
+    if (!filesystem::is_directory(output_dir))
     {
-      Fatal("cannot create output directory '" + output_parent.string() + "'"
+      Fatal("cannot create output directory '" + output_dir + "'"
             + (error ? ": " + error.message() : ""));
     }
   }
