@@ -62,7 +62,7 @@ private:
   gsl_interp_accel **EAcc;
   gsl_spline *EInt;
 
-//    double wTMin; double wTMax;
+  double EwTMin, EwTMax;  //  wTilde range of the background attractor table (not the Green's functions' wTMin/wTMax)
 
 
    double nuEff;

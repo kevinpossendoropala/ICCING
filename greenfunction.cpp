@@ -82,6 +82,8 @@ void GreensFunctions::CopyGreensFunctions(const GreensFunctions &e)
   dXdTMax = e.dXdTMax;
   wTMin = e.wTMin;
   wTMax = e.wTMax;
+  EwTMin = e.EwTMin;
+  EwTMax = e.EwTMax;
 
   // GSL INTERPOLATION OBJECTS //
   FsswTAcc = e.FsswTAcc;
@@ -159,8 +161,8 @@ void GreensFunctions::SetupBackgroundAttractor()
 //  cout << "set up interpolators for background attractor" << endl;
 
   // SET BOUNDARIES //
-  wTMin = wTildeValues[0];
-  wTMax = wTildeValues[wTildeValues.size() - 1];
+  EwTMin = wTildeValues[0];
+  EwTMax = wTildeValues[wTildeValues.size() - 1];
 }
 //__________________________________________________________________________________________
 
@@ -511,11 +513,11 @@ double GreensFunctions::E(double wT)
 
 //  cout << "In e wt " << wT << endl;
 
-  if (wT < wTMin)
+  if (wT < EwTMin)
   {
     return 1.0/c_infinity*pow(wT, 4.0/9.0);
   }
-  else if (wT > wTMax)
+  else if (wT > EwTMax)
   {
     return 1.0 - 2.0/(3.0*M_PI*wT);
   }
