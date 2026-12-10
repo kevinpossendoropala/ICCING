@@ -135,7 +135,7 @@ vector<double> Eccentricity::EstimatorIntegrals(string density_type, int m, int 
   vector <double> distance_squared, phi;
   double psi;
   double psi_top = 0, psi_bottom = 0, normalization = 0, x_component = 0, y_component = 0, weight = 0;
-  double eccentricity = 0, etot = 0;
+  double eccentricity = 0;
 
   distance_squared.resize(max);
   phi.resize(max);
@@ -159,8 +159,6 @@ vector<double> Eccentricity::EstimatorIntegrals(string density_type, int m, int 
 
      psi_top += weight*sin(1.0*n*phi[s]);
      psi_bottom += weight*cos(1.0*n*phi[s]);
-
-     etot += sparse_density[s][column];
   }
   // m is radial weight
   // n is anglular weight

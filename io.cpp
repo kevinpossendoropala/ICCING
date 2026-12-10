@@ -1189,7 +1189,7 @@ Event IO::ReadEvent(Event event_in)
         for (x = 0; x < (int)rows[y].size(); x++)
         {
           value = rows[y][x];
-          event_in.valued_points.push_back({{x},{y}});
+          event_in.valued_points.push_back({x, y});
 
           event_in.initial_energy[x][y] = value;
           event_in.total_initial_entropy += value;
@@ -1210,7 +1210,7 @@ Event IO::ReadEvent(Event event_in)
 
         x = points[point].x;
         y = points[point].y;
-        event_in.valued_points.push_back({{x},{y}});
+        event_in.valued_points.push_back({x, y});
 
         //  Set point in event's initial energy density grid
         event_in.initial_energy[x][y] = value;
