@@ -4,6 +4,21 @@ ICCING (Initial Conserved Charges In Nuclear Geometry) samples gluon splittings 
 quark–antiquark pairs on top of an initial energy-density profile, such as TRENTo output.
 It produces initial baryon, strangeness and electric-charge densities for hydrodynamics.
 
+The physics and the algorithm are described in:
+
+- M. Martinez, M. D. Sievert, D. E. Wertepny, J. Noronha-Hostler, *Toward initial conditions of
+  conserved charges part I: spatial correlations of quarks and antiquarks*,
+  [arXiv:1911.10272](https://arxiv.org/abs/1911.10272).
+- P. Carzon, M. Martinez, M. D. Sievert, D. E. Wertepny, J. Noronha-Hostler, *Toward initial
+  conditions of conserved charges part II: the ICCING Monte Carlo algorithm*,
+  [arXiv:1911.12454](https://arxiv.org/abs/1911.12454).
+- *Pre-equilibrium evolution of conserved charges with ICCING initial conditions*,
+  [arXiv:2301.04572](https://arxiv.org/abs/2301.04572): the Green's-function evolution
+  (`greens_evolution` 1 and 2).
+- *BSQ conserved charges in relativistic viscous hydrodynamics solved with smoothed particle
+  hydrodynamics*, [arXiv:2405.09648](https://arxiv.org/abs/2405.09648): ICCING with TRENTo and
+  CCAKE, the settings of the simulation chain and of `examples/`.
+
 ## Requirements
 
 - A C++17 compiler. Tested with GCC 13.3 (conda-forge) and Clang 19.
@@ -61,8 +76,8 @@ no effect. ICCING still reads them, so older configs run, and warns that they ar
   `run_parameters<N>.dat` to `output_dir`.
 - `run_parameters<N>.dat` starts with the ICCING version and git commit (as `--version` prints
   them; `-dirty` means the build had uncommitted changes), then lists every parameter that has
-  an effect, with the value the run used, under the newer names. It is itself a config: passing it back repeats the run (change
-  its `output_dir` to keep the first run's files).
+  an effect, with the value the run used, under the newer names. It is itself a config:
+  passing it back repeats the run (change its `output_dir` to keep the first run's files).
 
 ## Example
 
@@ -74,6 +89,59 @@ This runs one Pb+Pb event from TRENTo (impact parameter 10 fm, nucleon width 0.3
 grid) with the simulation chain's settings, in a few seconds, and writes to `examples/output/`.
 Paths in the config are relative to the top of the repository. `examples/trento/trento.conf`
 records how the event was made.
+
+## Input files
+
+All numbers are whitespace separated.
+
+- **`ic<N>.dat`, `TB<N>.dat`, `TA<N>.dat`** in `trento_input_dir`: TRENTo's reduced thickness
+  T_R and the nuclear thicknesses T_B and T_A (fm⁻²) of event N, on ICCING's grid
+  (`grid_max`, `grid_step` must match TRENTo's `grid-max` and `grid-step`). The first line is
+  TRENTo's header and is skipped. With `input_type 1` (sparse, TRENTo's `sparse-output`), each
+  further line is `y x value`, positions in fm; with `input_type 0` each line is one row of
+  the grid. ICCING takes the entropy density as s = `a_trento` × T_R (fm⁻³) and the saturation
+  scale of a gluon as Q_s = `kappa` × √T_B, averaged over the gluon.
+- **`eos_file`** (`Input/derv21.dat`): the first line is the number of rows, then each row is
+  energy density (GeV/fm³), a column ICCING does not use, entropy density (fm⁻³) and another
+  unused column. The entropy density must increase from row to row; a cubic spline through
+  it converts s to energy density.
+- **`quark_input_file`** (`Input/GBW_Chemistry.dat`; `Input/MV_Chemistry_*.dat` for the MV
+  model): each row is Q_s followed by the probabilities, divided by α_s, that a gluon splits
+  into a u, d, s or c pair. They are interpolated in Q_s with cubic splines.
+- **`background_attractor_file`**, **`greens_functions_file`**: tables for `greens_evolution`
+  1 and 2, in `Greens_Function/`.
+
+## Output files
+
+For event N in `output_dir` (`<N>_<k>` instead of `<N>` with `repeat_event`):
+
+- **`densities<N>.dat`**: the result. The first line is `N grid_step grid_step E -grid_max
+  -grid_max`, with E the sum of the energy densities. Then one line per cell with energy:
+  `x y e ρ_B ρ_S ρ_Q`, x and y in fm, e in GeV/fm³, the charge densities in fm⁻³ (with
+  `charge_type UDS`, the u, d and s densities). Energy is conserved and every charge sums to
+  zero over the grid, up to rounding.
+- **`ic_converted<N>.dat`**: `x y e`, the energy density converted from TRENTo, before any
+  pair is placed.
+- **`tb<N>.dat`** (and **`ta<N>.dat`** with `t_a 1`): `x y T`, the thickness read in.
+- With `output_type 0` the grids are written in full instead, one grid row per line:
+  `energy_density_<N>.dat`, `baryon_density_<N>.dat`, `strange_density_<N>.dat`,
+  `charge_density_<N>.dat` (no `densities` and `ic_converted` files).
+- **`run_parameters<N>.dat`**: the version and every parameter of the run (see [Run](#run)).
+
+One line per event is appended to these files, so a run over several events adds up its
+events, and a second run into the same directory adds its lines to the first run's:
+
+- **`quark_counts.dat`**: `N S gluons u d s c`, with the number of gluons that made no pair
+  and the number of pairs of each flavour. S is `a_trento` times the mean of T_R over the
+  points of `ic<N>.dat`; the eccentricity files repeat it.
+- **`initial_eccentricities.dat`**, **`energy_eccentricities.dat`**: `N S`, then for
+  n = 2, 3, 4, 5 the eccentricity ε_n, its angle ψ_n and ⟨r^n⟩ of the energy density, before
+  and after the pairs are placed.
+- **`baryon_`, `strange_`, `charge_eccentricities_pos.dat`** and **`_neg.dat`**: the same for
+  the positive and the negative part of each charge density.
+- **`baryon_`, `strange_`, `charge_estimator_integrals.dat`**: `N S`, the charge's dipole
+  (x, y) and the total energy, then the integrals behind the charge's ε_2 and ε_3 and the
+  energy's ε_2, each as ε, ψ and normalisation.
 
 ## Random seed
 
@@ -220,3 +288,19 @@ config file. The same list:
 | `freezeout_thresh` | `0` | if not 0, e_thresh = freezeout_thresh*pi*gluon_radius^2*tau_0 |
 | `charge_type` | `BSQ` | charges tracked: BSQ (baryon, strangeness, electric) or UDS (quark flavours); one of `BSQ`, `UDS` |
 | `eccentricity_type` | `COM` | eccentricity reference: COM centre of mass, COC centre of each sign of charge; one of `COM`, `COC` |
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `*.cpp`, `*.h` | The program: `main.cpp` and the `iccing_core` library. |
+| `Input/` | The equation of state and quark chemistry tables. |
+| `Greens_Function/` | The Green's-function tables for `greens_evolution` 1 and 2, and the research code that made them (not part of the build). |
+| `examples/` | One TRENTo event and the config that runs it. |
+| `tests/` | The tests and the reference outputs of the example. |
+| `template_config.dat` | The parameter names the simulation chain writes. |
+| `Analysis/` | An older eccentricity analysis of TRENTo events; it does not build with current compilers. |
+| `DOCUMENTATION/` | The version history of the early (Mathematica) versions. |
+
+`Input/` and `Greens_Function/` each hold a `BackgroundAttractorRTA.txt`, and the two differ
+(881 and 10145 rows); the simulation chain uses the one in `Greens_Function/`.
