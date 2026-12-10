@@ -1017,8 +1017,11 @@ void IO::OutputSparseGluonGrids(vector<vector<vector<double>>> density_grid, int
 //__________________________________________________________________________________________
 //##########################################################################################
 //  Read a sparse grid file (TRENTo ic/TA/TB output)
-//    One header line, then "x y value" per line with x, y in fm. Positions are converted
-//    to grid indices; a point outside the ICCING grid stops the run.
+//    One header line, then "y x value" per line in fm: TRENTo stores its grid as
+//    TR_[iy][ix] and write_sparse_file walks it row by row, writing the row (y)
+//    coordinate first (it calls it xcoor) and the column (x) coordinate second, both
+//    at the cell's lower corner. Positions are converted to grid indices; a point
+//    outside the ICCING grid stops the run.
 //##########################################################################################
 vector<IO::SparsePoint> IO::ReadSparseGrid(const string &path, const string &what, int grid_size)
 {
@@ -1030,13 +1033,13 @@ vector<IO::SparsePoint> IO::ReadSparseGrid(const string &path, const string &wha
   {
     //  Take physical point and convert x and y values into grid indicies
     SparsePoint point;
-    point.x = (int)round((rows[row][0] + grid_max)/grid_step);
-    point.y = (int)round((rows[row][1] + grid_max)/grid_step);
+    point.x = (int)round((rows[row][1] + grid_max)/grid_step);
+    point.y = (int)round((rows[row][0] + grid_max)/grid_step);
     point.value = rows[row][2];
 
     if (point.x < 0 || point.y < 0 || point.x >= grid_size || point.y >= grid_size)
     {
-      Fatal("point (" + to_string(rows[row][0]) + ", " + to_string(rows[row][1]) + ") in "
+      Fatal("point (x, y) = (" + to_string(rows[row][1]) + ", " + to_string(rows[row][0]) + ") in "
             + what + " '" + path + "' lies outside the ICCING grid (grid_max = "
             + to_string(grid_max) + ")");
     }
@@ -1050,6 +1053,7 @@ vector<IO::SparsePoint> IO::ReadSparseGrid(const string &path, const string &wha
 //__________________________________________________________________________________________
 //##########################################################################################
 //  Read a full grid file (TRENTo ic/TA/TB output on the whole grid)
+//    Returned as in the file: rows[iy][ix], one row per y (TRENTo's TR_[iy][ix]).
 //##########################################################################################
 vector<vector<double>> IO::ReadFullGrid(const string &path, const string &what, size_t grid_size)
 {
@@ -1096,12 +1100,12 @@ Event IO::ReadEvent(Event event_in)
     vector<vector<double>> rows = ReadFullGrid(ic_file, "initial condition file",
                                                event_in.initial_energy.size());
 
-    //  Row x of the file holds the values at x index x; column y the value at y index y
-    for (x = 0; x < (int)rows.size(); x++)
+    //  Row y of the file holds the values at y index y; column x the value at x index x
+    for (y = 0; y < (int)rows.size(); y++)
     {
-        for (y = 0; y < (int)rows[x].size(); y++)
+        for (x = 0; x < (int)rows[y].size(); x++)
         {
-          value = rows[x][y];
+          value = rows[y][x];
           event_in.valued_points.push_back({{x},{y}});
 
           event_in.initial_energy[x][y] = value;
@@ -1190,7 +1194,7 @@ Event IO::ReadEvent(Event event_in)
       {
           for (size_t column = 0; column < rows[row].size(); column++)
           {
-            event_in.t_a[row][column] = rows[row][column];
+            event_in.t_a[column][row] = rows[row][column];  //  rows are y, columns x
           }
       }
     }
@@ -1222,7 +1226,7 @@ Event IO::ReadEvent(Event event_in)
       {
           for (size_t column = 0; column < rows[row].size(); column++)
           {
-            event_in.t_b[row][column] = rows[row][column];
+            event_in.t_b[column][row] = rows[row][column];  //  rows are y, columns x
           }
       }
     }

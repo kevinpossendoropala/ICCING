@@ -218,12 +218,14 @@ private:
     double value;
   };
 
-  //  Read a sparse grid file (one header line, then "x y value" per line); every point
-  //  must lie on the grid_size x grid_size ICCING grid
+  //  Read a sparse grid file (one header line, then "y x value" per line, as TRENTo's
+  //  write_sparse_file writes them); every point must lie on the grid_size x grid_size
+  //  ICCING grid
   vector<SparsePoint> ReadSparseGrid(const string &path, const string &what, int grid_size);
 
   //  Read a full grid file (one header line, then one grid row per line: row i holds the
-  //  values at x index i, column j the value at y index j); it must fit on the
+  //  values at y index i, column j the value at x index j, as TRENTo stores TR_[iy][ix]);
+  //  it must fit on the
   //  grid_size x grid_size ICCING grid
   vector<vector<double>> ReadFullGrid(const string &path, const string &what, size_t grid_size);
 
