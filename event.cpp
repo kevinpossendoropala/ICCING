@@ -449,24 +449,18 @@ bool Event::UpdateDensity(Quarks quark_density)
     vector<int> antiquark_bounds = GetIntegrationBounds(quark_mask_size, radius, antiquark_x, antiquark_y);
     if (clipped(antiquark_bounds)) { return false; }
 
-    //******************************************************************************************
-    //  Update Total energies and initial_energy
-    //******************************************************************************************
     vector<int> gluon_bounds = GetIntegrationBounds(gluon_dist.GetMaskSize(), gluon_rad, x_center, y_center);
 
+    //  What the pair adds to the density grids (applied at the end, after the gluon gives up its energy)
+    vector<CellDeposit> deposits = PairDeposits(quark_density, quark_x, quark_y, antiquark_x, antiquark_y, quark_bounds);
 
-
-
-
-
-
-
-
-
-     //  Check if quark bounds are outside background
+    //******************************************************************************************
+    //  Perturbative regime: the pair must be a small change to the background. If not, it is
+    //  dropped (return true without changes; the gluon's energy stays to be sampled again).
+    //******************************************************************************************
     if (perturbative_regime < 1.0)
     {
-        // Loop over full quark, anti-quark and gluon densities to check each point against the perturbation parameter
+        //  The corners of the quark, anti-quark (and gluon) boxes must have background energy
         if (greens_evolution == 0)
         {
 
@@ -486,27 +480,6 @@ bool Event::UpdateDensity(Quarks quark_density)
                 )
             {   return true;    }
 
-            for (int i = quark_bounds[0]; i < quark_bounds[2]; i++)
-            {
-                for (int j = quark_bounds[1]; j < quark_bounds[3]; j++)
-                {
-                    int quark_temp_x = quark_x - quark_rad + i;
-                    int quark_temp_y = quark_y - quark_rad + j;
-                   
-                    int antiquark_temp_x = antiquark_x - quark_rad + i;
-                    int antiquark_temp_y = antiquark_y - quark_rad + j;
-                   
-                    // Check Quark Density
-                    if (perturbative_regime * initial_energy_backup[quark_temp_x][quark_temp_y] <=
-                        quark_density.GetAlpha() * (quark_density.GetEnergyFraction() * out_sample.e_tot) * quark_dist.GetMaskValue(i, j))
-                    {   return true;    }
-
-                    //  Check Anti-Quark Density
-                    if (perturbative_regime * initial_energy_backup[antiquark_temp_x][antiquark_temp_y] <=
-                        (1 - quark_density.GetAlpha()) * (quark_density.GetEnergyFraction() * out_sample.e_tot) * quark_dist.GetMaskValue(i, j))
-                    {   return true;    }
-                }
-            }
         }
         else
         {
@@ -534,75 +507,15 @@ bool Event::UpdateDensity(Quarks quark_density)
             final_energy_backup[x_center - greens_rad + gluon_bounds[2]][y_center - greens_rad + gluon_bounds[3]] <= 0
             )
             { return true; }
-
-            for (int i = quark_bounds[0]; i < quark_bounds[2]; i++)
-            {
-                for (int j = quark_bounds[1]; j < quark_bounds[3]; j++)
-                {
-            
-              
-                    // Check Gluon Density
-                    int gluon_temp_x = x_center - greens_rad + i;
-                    int gluon_temp_y = y_center - greens_rad + j;
-                    double gluon_distance = sqrt(pow((x_center - gluon_temp_x)*grid_step, 2) + pow((y_center - gluon_temp_y)*grid_step, 2));
-                    double gluon_greensfunction;
-
-                    int quark_temp_x = quark_x - greens_rad + i;
-                    int quark_temp_y = quark_y - greens_rad + j;
-                    double quark_distance = sqrt(pow((quark_x - quark_temp_x) * grid_step, 2) + pow((quark_y - quark_temp_y) * grid_step, 2));
-                    double quark_energy_greensfunction;
-
-                    int antiquark_temp_x = antiquark_x - greens_rad + i;
-                    int antiquark_temp_y = antiquark_y - greens_rad + j;
-                    double antiquark_distance = sqrt(pow((antiquark_x - antiquark_temp_x) * grid_step, 2) + pow((antiquark_y - antiquark_temp_y) * grid_step, 2));
-                    double antiquark_energy_greensfunction;
-
-                    if (greens_evolution == 1)
-                    { 
-                        gluon_greensfunction = 1; 
-                        quark_energy_greensfunction = 1;
-                        antiquark_energy_greensfunction = 1;
-                    }
-                    else if (greens_evolution == 2)
-                    {
-                        double local_w_tilde = 0.0;
-                        if (omega_tilde < 0) {  local_w_tilde = w_tilde[x_center][y_center];  }
-                        else {  local_w_tilde = omega_tilde;  }
-                        gluon_greensfunction = evolution.Gss(local_w_tilde, gluon_distance/(tau_hydro - tau_0));
-
-                        if (omega_tilde < 0) { local_w_tilde = w_tilde[quark_x][quark_y]; }
-                        else { local_w_tilde = omega_tilde; }
-                        quark_energy_greensfunction = evolution.Gss(local_w_tilde, quark_distance / (tau_hydro - tau_0));
-
-                        if (omega_tilde < 0) { local_w_tilde = w_tilde[antiquark_x][antiquark_y]; }
-                        else { local_w_tilde = omega_tilde; }
-                        antiquark_energy_greensfunction = evolution.Gss(local_w_tilde, antiquark_distance / (tau_hydro - tau_0));
-                    }
-
-                    // Check Gluon Density
-                    if (perturbative_regime*final_energy_backup[gluon_temp_x][gluon_temp_y] <=
-                        abs((quark_density.GetEnergyFraction()*out_sample.e_tot)*quark_dist.GetMaskValue(i, j)
-                        *(final_energy_backup[x_center][y_center]/initial_energy_backup[x_center][y_center])
-                        *gluon_greensfunction))
-                    { return true;  }
-
-                    // Check Quark Density
-                    if (perturbative_regime*final_energy_backup[quark_temp_x][quark_temp_y] <=
-                        abs(quark_density.GetAlpha()*(quark_density.GetEnergyFraction()*out_sample.e_tot)*quark_dist.GetMaskValue(i, j)
-                        *(final_energy_backup[quark_x][quark_y]/initial_energy_backup[quark_x][quark_y])
-                        *quark_energy_greensfunction))
-                    { return true;  }
-
-                    //  Check Anti-Quark Density
-                    if (perturbative_regime*final_energy_backup[antiquark_temp_x][antiquark_temp_y] <=
-                        abs((1 - quark_density.GetAlpha())*(quark_density.GetEnergyFraction()*out_sample.e_tot)*quark_dist.GetMaskValue(i, j)
-                        *(final_energy_backup[antiquark_x][antiquark_y]/initial_energy_backup[antiquark_x][antiquark_y])
-                        *antiquark_energy_greensfunction))
-                    { return true;  }
-                }
-            }
         }
 
+        //  No cell may change by perturbative_regime times its background energy or more
+        const vector<vector<double>> &background = (greens_evolution == 0) ? initial_energy_backup : final_energy_backup;
+        for (const CellDeposit &deposit : deposits)
+        {
+            if (perturbative_regime*background[deposit.x][deposit.y] <= abs(deposit.amount[0]))
+            {   return true;    }
+        }
     }
 
 
@@ -613,9 +526,6 @@ bool Event::UpdateDensity(Quarks quark_density)
 
 
 
-
-    //  What the pair adds to the density grids (applied below, after the gluon gives up its energy)
-    vector<CellDeposit> deposits = PairDeposits(quark_density, quark_x, quark_y, antiquark_x, antiquark_y, quark_bounds);
 
     for (int i = gluon_bounds[0]; i < gluon_bounds[2]; i++)
     {
