@@ -152,6 +152,16 @@ IO::IO(string configFile)
     Fatal("greens_evolution 2 needs tau_hydro > tau_0 (tau_0 = " + to_string(tau_0)
           + ", tau_hydro = " + to_string(tau_hydro) + ")");
   }
+  //  t_a only switches reading and writing T_A; T_B is always needed, because the
+  //  saturation scale of every gluon is computed from it (Event::GetGlue)
+  if (t_a != 0 && t_a != 1)
+  {
+    Fatal("t_a must be 0 or 1, not " + to_string(t_a));
+  }
+  if (t_b != 1)
+  {
+    Fatal("t_b must be 1: the saturation scale Q_s is computed from T_B, so the T_B file is always read");
+  }
 
   //  Setting flag for type of charge tracked
   if(charge_type == "BSQ") {  tracked_charge = 0; }
