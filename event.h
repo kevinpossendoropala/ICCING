@@ -132,6 +132,20 @@ private:
 
   //  Subtracts energy from initial_energy and adds it to density[0]
   void UpdateEnergy(double ratio);
+
+  //  What one quark pair adds to one cell of density[0..3]: energy, baryon, strangeness,
+  //  electric charge
+  struct CellDeposit
+  {
+    int x;
+    int y;
+    double amount[4];
+  };
+
+  //  Every cell change a quark pair makes to the density grids, in the order they are
+  //  applied (with Green's functions: the gluon's energy is taken back first, cell by cell)
+  vector<CellDeposit> PairDeposits(Quarks &quark_density, int quark_x, int quark_y,
+                                   int antiquark_x, int antiquark_y, const vector<int> &quark_bounds);
   //__________________________________________________________________________________________
 
 public:

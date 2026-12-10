@@ -614,6 +614,9 @@ bool Event::UpdateDensity(Quarks quark_density)
 
 
 
+    //  What the pair adds to the density grids (applied below, after the gluon gives up its energy)
+    vector<CellDeposit> deposits = PairDeposits(quark_density, quark_x, quark_y, antiquark_x, antiquark_y, quark_bounds);
+
     for (int i = gluon_bounds[0]; i < gluon_bounds[2]; i++)
     {
       for (int j = gluon_bounds[1]; j < gluon_bounds[3]; j++)
@@ -669,168 +672,104 @@ bool Event::UpdateDensity(Quarks quark_density)
     //******************************************************************************************
     //  Update Output Densities
     //******************************************************************************************
-    for (int i = quark_bounds[0]; i < quark_bounds[2]; i++)
+    for (const CellDeposit &deposit : deposits)
     {
-      for (int j = quark_bounds[1]; j < quark_bounds[3]; j++)
-      {
-
-        if (greens_evolution != 0)
-        {
-          //  Subtract Gluon Energy
-          temp_x = x_center - greens_rad + i;
-          temp_y = y_center - greens_rad + j;
-          double gluon_distance = sqrt(pow((x_center - temp_x)*grid_step, 2) + pow((y_center - temp_y)*grid_step, 2));
-          double gluon_greensfunction;
-
-          if (greens_evolution == 1)
-          { gluon_greensfunction = 1; }
-          else if (greens_evolution == 2)
-          {
-            double local_w_tilde = 0.0;
-            if (omega_tilde < 0) {  local_w_tilde = w_tilde[x_center][y_center];  }
-            else {  local_w_tilde = omega_tilde;  }
-
-            gluon_greensfunction = evolution.Gss(local_w_tilde, gluon_distance/(tau_hydro - tau_0));
-          }
-
-          density[0][temp_x][temp_y] -= (quark_density.GetEnergyFraction()*out_sample.e_tot)*quark_dist.GetMaskValue(i, j)
-                                        *(final_energy_backup[x_center][y_center]/initial_energy_backup[x_center][y_center])
-                                        *gluon_greensfunction;
-
-
-          //  Deposit Quark Energy and Charges
-          temp_x = quark_x - greens_rad + i;
-          temp_y = quark_y - greens_rad + j;
-          double quark_distance = sqrt(pow((quark_x - temp_x)*grid_step, 2) + pow((quark_y - temp_y)*grid_step, 2));
-          double quark_energy_greensfunction;
-          double quark_charge_greensfunction;
-
-          if (greens_evolution == 1)
-          {
-            quark_energy_greensfunction = 1;
-            quark_charge_greensfunction = 1;
-          }
-          else if (greens_evolution == 2)
-          {
-            double local_w_tilde = 0.0;
-            if (omega_tilde < 0) {  local_w_tilde = w_tilde[quark_x][quark_y];  }
-            else {  local_w_tilde = omega_tilde;  }
-
-            quark_energy_greensfunction = evolution.Gss(local_w_tilde, quark_distance/(tau_hydro - tau_0));
-            quark_charge_greensfunction = evolution.Fss(local_w_tilde, quark_distance/(tau_hydro - tau_0));
-          }
-
-          density[0][temp_x][temp_y] += quark_density.GetAlpha()*(quark_density.GetEnergyFraction()*out_sample.e_tot)*quark_dist.GetMaskValue(i, j)
-                                        *(final_energy_backup[quark_x][quark_y]/initial_energy_backup[quark_x][quark_y])
-                                        *quark_energy_greensfunction;
-//          momentum[0][temp_x][temp_y][0] -= (quark_x - temp_x)/quark_distance*evolution.Gsv(w_tilde[quark_x][quark_y], quark_distance/(tau_hydro - tau_0));
-//          momentum[0][temp_x][temp_y][1] -= (quark_y - temp_y)/quark_distance*evolution.Gsv(w_tilde[quark_x][quark_y], quark_distance/(tau_hydro - tau_0));
-
-          //  Baryon = baron_number*quark_dist
-          density[1][temp_x][temp_y] += quark_density.GetCharge()[1]*quark_dist.GetMaskValue(i, j)
-                                        *(tau_0/tau_hydro)*quark_charge_greensfunction;
-//          cout << quark_density.GetCharge()[1] << " " << greens_dist[i][j] << " " << (tau_0/tau_hydro) << " " << quark_charge_greensfunction << endl;
-//          momentum[1][temp_x][temp_y][0] -= (quark_x - temp_x)/quark_distance*evolution.Fsv(w_tilde[quark_x][quark_y], quark_distance/(tau_hydro - tau_0));
-//          momentum[1][temp_x][temp_y][1] -= (quark_y - temp_y)/quark_distance*evolution.Fsv(w_tilde[quark_x][quark_y], quark_distance/(tau_hydro - tau_0));
-
-          //  Strangeness = strangeness*quark_dist
-          density[2][temp_x][temp_y] += quark_density.GetCharge()[2]*quark_dist.GetMaskValue(i, j)
-                                        *(tau_0/tau_hydro)*quark_charge_greensfunction;
-//          if (quark_density.GetCharge()[0] == 0.095)
-//          {
-//            momentum[2][temp_x][temp_y][0] -= (quark_x - temp_x)/quark_distance*evolution.Fsv(w_tilde[quark_x][quark_y], quark_distance/(tau_hydro - tau_0));
-//            momentum[2][temp_x][temp_y][1] -= (quark_y - temp_y)/quark_distance*evolution.Fsv(w_tilde[quark_x][quark_y], quark_distance/(tau_hydro - tau_0));
-//          }
-
-          //  EM_charge = em_charge*quark_dist
-          density[3][temp_x][temp_y] += quark_density.GetCharge()[3]*quark_dist.GetMaskValue(i, j)
-                                        *(tau_0/tau_hydro)*quark_charge_greensfunction;
-//          momentum[3][temp_x][temp_y][0] -= (quark_x - temp_x)/quark_distance*evolution.Fsv(w_tilde[quark_x][quark_y], quark_distance/(tau_hydro - tau_0));
-//          momentum[3][temp_x][temp_y][1] -= (quark_y - temp_y)/quark_distance*evolution.Fsv(w_tilde[quark_x][quark_y], quark_distance/(tau_hydro - tau_0));
-
-          //  Deposit Anti-Quark Energy and Charges
-          temp_x = antiquark_x - greens_rad + i;
-          temp_y = antiquark_y - greens_rad + j;
-          double antiquark_distance = sqrt(pow((antiquark_x - temp_x)*grid_step, 2) + pow((antiquark_y - temp_y)*grid_step, 2));
-          double antiquark_energy_greensfunction;
-          double antiquark_charge_greensfunction;
-
-          if (greens_evolution == 1)
-          {
-            antiquark_energy_greensfunction = 1;
-            antiquark_charge_greensfunction = 1;
-          }
-          else if (greens_evolution == 2)
-          {
-            double local_w_tilde = 0.0;
-            if (omega_tilde < 0) {  local_w_tilde = w_tilde[antiquark_x][antiquark_y];  }
-            else {  local_w_tilde = omega_tilde;  }
-
-            antiquark_energy_greensfunction = evolution.Gss(local_w_tilde, antiquark_distance/(tau_hydro - tau_0));
-            antiquark_charge_greensfunction = evolution.Fss(local_w_tilde, antiquark_distance/(tau_hydro - tau_0));
-          }
-
-          //  Energy = alpha*(E_glueon/E_tot)*E_tot*quark_dist
-          density[0][temp_x][temp_y] += (1 - quark_density.GetAlpha())*(quark_density.GetEnergyFraction()*out_sample.e_tot)*quark_dist.GetMaskValue(i, j)
-                                        *(final_energy_backup[antiquark_x][antiquark_y]/initial_energy_backup[antiquark_x][antiquark_y])
-                                        *antiquark_energy_greensfunction;
-//          momentum[0][temp_x][temp_y][0] -= (antiquark_x - temp_x)/quark_distance*evolution.Gsv(w_tilde[antiquark_x][antiquark_y], antiquark_distance/(tau_hydro - tau_0));
-//          momentum[0][temp_x][temp_y][1] -= (antiquark_y - temp_y)/quark_distance*evolution.Gsv(w_tilde[antiquark_x][antiquark_y], antiquark_distance/(tau_hydro - tau_0));
-
-          //  Baryon = baron_number*quark_dist
-          density[1][temp_x][temp_y] -= quark_density.GetCharge()[1]*quark_dist.GetMaskValue(i, j)
-                                        *(tau_0/tau_hydro)*antiquark_charge_greensfunction;
-//          momentum[1][temp_x][temp_y][0] -= (antiquark_x - temp_x)/quark_distance*evolution.Fsv(w_tilde[antiquark_x][antiquark_y], antiquark_distance/(tau_hydro - tau_0));
-//          momentum[1][temp_x][temp_y][1] -= (antiquark_y - temp_y)/quark_distance*evolution.Fsv(w_tilde[antiquark_x][antiquark_y], antiquark_distance/(tau_hydro - tau_0));
-
-          //  Strangeness = strangeness*quark_dist
-          density[2][temp_x][temp_y] -= quark_density.GetCharge()[2]*quark_dist.GetMaskValue(i, j)
-                                        *(tau_0/tau_hydro)*antiquark_charge_greensfunction;
-//          if (quark_density.GetCharge()[0] == 0.095)
-//          {
-//            momentum[2][temp_x][temp_y][0] -= (antiquark_x - temp_x)/quark_distance*evolution.Fsv(w_tilde[antiquark_x][antiquark_y], antiquark_distance/(tau_hydro - tau_0));
-//            momentum[2][temp_x][temp_y][1] -= (antiquark_y - temp_y)/quark_distance*evolution.Fsv(w_tilde[antiquark_x][antiquark_y], antiquark_distance/(tau_hydro - tau_0));
-//          }
-
-          //  EM_charge = em_charge*quark_dist
-          density[3][temp_x][temp_y] -= quark_density.GetCharge()[3]*quark_dist.GetMaskValue(i, j)
-                                        *(tau_0/tau_hydro)*antiquark_charge_greensfunction;
-//          momentum[3][temp_x][temp_y][0] -= (antiquark_x - temp_x)/quark_distance*evolution.Fsv(w_tilde[antiquark_x][antiquark_y], antiquark_distance/(tau_hydro - tau_0));
-//          momentum[3][temp_x][temp_y][1] -= (antiquark_y - temp_y)/quark_distance*evolution.Fsv(w_tilde[antiquark_x][antiquark_y], antiquark_distance/(tau_hydro - tau_0));
-        }
-        else
-        {
-          //  Deposit Quark Energy and Charges
-          temp_x = quark_x - quark_rad + i;
-          temp_y = quark_y - quark_rad + j;
-
-          //  Energy = alpha*(E_glueon/E_tot)*E_tot*quark_dist
-          density[0][temp_x][temp_y] += quark_density.GetAlpha()*(quark_density.GetEnergyFraction()*out_sample.e_tot)*quark_dist.GetMaskValue(i, j);
-          //  Baryon = baron_number*quark_dist
-          density[1][temp_x][temp_y] += quark_density.GetCharge()[1]*quark_dist.GetMaskValue(i, j);
-          //  Strangeness = strangeness*quark_dist
-          density[2][temp_x][temp_y] += quark_density.GetCharge()[2]*quark_dist.GetMaskValue(i, j);
-          //  EM_charge = em_charge*quark_dist
-          density[3][temp_x][temp_y] += quark_density.GetCharge()[3]*quark_dist.GetMaskValue(i, j);
-
-          //  Deposit Anti-Quark Energy and Charges
-          temp_x = antiquark_x - quark_rad + i;
-          temp_y = antiquark_y - quark_rad + j;
-          //  Energy = alpha*(E_glueon/E_tot)*E_tot*quark_dist
-          density[0][temp_x][temp_y] += (1 - quark_density.GetAlpha())*(quark_density.GetEnergyFraction()*out_sample.e_tot)*quark_dist.GetMaskValue(i, j);
-          //  Baryon = baron_number*quark_dist
-          density[1][temp_x][temp_y] -= quark_density.GetCharge()[1]*quark_dist.GetMaskValue(i, j);
-          //  Strangeness = strangeness*quark_dist
-          density[2][temp_x][temp_y] -= quark_density.GetCharge()[2]*quark_dist.GetMaskValue(i, j);
-          //  EM_charge = em_charge*quark_dist
-          density[3][temp_x][temp_y] -= quark_density.GetCharge()[3]*quark_dist.GetMaskValue(i, j);
-        }
-
-      }
+      for (int k = 0; k < 4; k++)
+      { density[k][deposit.x][deposit.y] += deposit.amount[k]; }
     }
   }
 
   return true;
+}
+//__________________________________________________________________________________________
+
+//__________________________________________________________________________________________
+//##########################################################################################
+//  Every cell change one quark pair makes to density[0..3], in the order they are applied.
+//  The bounds are already checked: the quark, anti-quark (and, with Green's functions, the
+//  gluon) masks lie on the grid.
+//##########################################################################################
+vector<Event::CellDeposit> Event::PairDeposits(Quarks &quark_density, int quark_x, int quark_y,
+                                               int antiquark_x, int antiquark_y,
+                                               const vector<int> &quark_bounds)
+{
+  vector<CellDeposit> deposits;
+  const double pair_energy = quark_density.GetEnergyFraction()*out_sample.e_tot;
+  const double alpha = quark_density.GetAlpha();
+  const vector<double> charge = quark_density.GetCharge();  //  [mass, B, S, Q]
+
+  for (int i = quark_bounds[0]; i < quark_bounds[2]; i++)
+  {
+    for (int j = quark_bounds[1]; j < quark_bounds[3]; j++)
+    {
+      const double mask = quark_dist.GetMaskValue(i, j);
+
+      if (greens_evolution != 0)
+      {
+        //  Take the gluon's energy back where the background evolution put it
+        int temp_x = x_center - greens_rad + i;
+        int temp_y = y_center - greens_rad + j;
+        double gluon_distance = sqrt(pow((x_center - temp_x)*grid_step, 2) + pow((y_center - temp_y)*grid_step, 2));
+        double gluon_greensfunction = 1;
+        if (greens_evolution == 2)
+        {
+          double local_w_tilde = (omega_tilde < 0) ? w_tilde[x_center][y_center] : omega_tilde;
+          gluon_greensfunction = evolution.Gss(local_w_tilde, gluon_distance/(tau_hydro - tau_0));
+        }
+        deposits.push_back({temp_x, temp_y, {-(pair_energy*mask
+                                               *(final_energy_backup[x_center][y_center]/initial_energy_backup[x_center][y_center])
+                                               *gluon_greensfunction), 0., 0., 0.}});
+
+        //  Quark energy and charges
+        temp_x = quark_x - greens_rad + i;
+        temp_y = quark_y - greens_rad + j;
+        double quark_distance = sqrt(pow((quark_x - temp_x)*grid_step, 2) + pow((quark_y - temp_y)*grid_step, 2));
+        double quark_energy_greensfunction = 1;
+        double quark_charge_greensfunction = 1;
+        if (greens_evolution == 2)
+        {
+          double local_w_tilde = (omega_tilde < 0) ? w_tilde[quark_x][quark_y] : omega_tilde;
+          quark_energy_greensfunction = evolution.Gss(local_w_tilde, quark_distance/(tau_hydro - tau_0));
+          quark_charge_greensfunction = evolution.Fss(local_w_tilde, quark_distance/(tau_hydro - tau_0));
+        }
+        deposits.push_back({temp_x, temp_y, {
+          alpha*pair_energy*mask*(final_energy_backup[quark_x][quark_y]/initial_energy_backup[quark_x][quark_y])
+            *quark_energy_greensfunction,
+          charge[1]*mask*(tau_0/tau_hydro)*quark_charge_greensfunction,
+          charge[2]*mask*(tau_0/tau_hydro)*quark_charge_greensfunction,
+          charge[3]*mask*(tau_0/tau_hydro)*quark_charge_greensfunction}});
+
+        //  Anti-quark energy and charges
+        temp_x = antiquark_x - greens_rad + i;
+        temp_y = antiquark_y - greens_rad + j;
+        double antiquark_distance = sqrt(pow((antiquark_x - temp_x)*grid_step, 2) + pow((antiquark_y - temp_y)*grid_step, 2));
+        double antiquark_energy_greensfunction = 1;
+        double antiquark_charge_greensfunction = 1;
+        if (greens_evolution == 2)
+        {
+          double local_w_tilde = (omega_tilde < 0) ? w_tilde[antiquark_x][antiquark_y] : omega_tilde;
+          antiquark_energy_greensfunction = evolution.Gss(local_w_tilde, antiquark_distance/(tau_hydro - tau_0));
+          antiquark_charge_greensfunction = evolution.Fss(local_w_tilde, antiquark_distance/(tau_hydro - tau_0));
+        }
+        deposits.push_back({temp_x, temp_y, {
+          (1 - alpha)*pair_energy*mask*(final_energy_backup[antiquark_x][antiquark_y]/initial_energy_backup[antiquark_x][antiquark_y])
+            *antiquark_energy_greensfunction,
+          -(charge[1]*mask*(tau_0/tau_hydro)*antiquark_charge_greensfunction),
+          -(charge[2]*mask*(tau_0/tau_hydro)*antiquark_charge_greensfunction),
+          -(charge[3]*mask*(tau_0/tau_hydro)*antiquark_charge_greensfunction)}});
+      }
+      else
+      {
+        //  Quark: energy alpha*E_pair, charges +q; anti-quark: (1 - alpha)*E_pair, -q
+        deposits.push_back({quark_x - (int)quark_rad + i, quark_y - (int)quark_rad + j,
+                            {alpha*pair_energy*mask, charge[1]*mask, charge[2]*mask, charge[3]*mask}});
+        deposits.push_back({antiquark_x - (int)quark_rad + i, antiquark_y - (int)quark_rad + j,
+                            {(1 - alpha)*pair_energy*mask, -(charge[1]*mask), -(charge[2]*mask), -(charge[3]*mask)}});
+      }
+    }
+  }
+
+  return deposits;
 }
 //__________________________________________________________________________________________
 
