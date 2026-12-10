@@ -12,7 +12,6 @@
 #include <functional>
 //__________________________________________________________________________________________
 
-using namespace std;
 
 class IO;
 
@@ -24,12 +23,12 @@ private:
   //  Correlator Parameters
   //##########################################################################################
   // Flag for type of correlation function used in quark position and momentum selection
-  string dipole_model;
+  std::string dipole_model;
   double lambda_bym;
   double alpha_s;
 
   // Function data type which stores a reference to correlation function being used
-  function<double(double, double, double, double)> corr;
+  std::function<double(double, double, double, double)> corr;
 
   double GeVfm = 1/0.19732687;  // Conversion factor between GeV and fm
   //__________________________________________________________________________________________
@@ -53,7 +52,7 @@ public:
   //##########################################################################################
   //  Basic Class Functions
   //##########################################################################################
-  Correlator(string model, double lambda, double alpha_s);  // Class Constructor
+  Correlator(std::string model, double lambda, double alpha_s);  // Class Constructor
   ~Correlator();  //  Class Destructor
 
   Correlator(const Correlator &original); //  Implicit copy function, newIOObject(oldIOObject)

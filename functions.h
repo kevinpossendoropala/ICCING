@@ -9,7 +9,6 @@
 #include <algorithm>
 #include <cmath>
 
-using namespace std;
 
 //__________________________________________________________________________________________
 //##########################################################################################
@@ -31,13 +30,13 @@ struct SplineSet{
 //	c++ implimentation: https://bit.ly/3hP8dUd
 //	algorithm: https://bit.ly/3gdXZfK
 //##########################################################################################
-vector<SplineSet> CubicSpline(vector<double> &x, vector<double> &y);
+std::vector<SplineSet> CubicSpline(std::vector<double> &x, std::vector<double> &y);
 
 //  Interpolate Value in given SplineSet range
 double InterpolateValue(SplineSet range, double value);
 
 //  Find the range that contains the value
-SplineSet FindRange(vector<SplineSet> function, double value);
+SplineSet FindRange(std::vector<SplineSet> function, double value);
 
 //__________________________________________________________________________________________
 //##########################################################################################
@@ -46,7 +45,7 @@ SplineSet FindRange(vector<SplineSet> function, double value);
 //    at least min_columns numbers; a missing file or a malformed line stops the run with an
 //    error naming the file and line. what describes the file in error messages.
 //##########################################################################################
-vector<vector<double>> ReadTable(const string &path, const string &what, size_t min_columns,
+std::vector<std::vector<double>> ReadTable(const std::string &path, const std::string &what, size_t min_columns,
                                  int header_lines = 0);
 
 #endif

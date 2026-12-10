@@ -28,7 +28,6 @@
 #include "mask.h"
 //__________________________________________________________________________________________
 
-using namespace std;
 #include "random.h"
 
 class IO
@@ -44,52 +43,52 @@ private:
 //  To add a parameter: add its member here and one row to the table.
   struct ConfigParam
   {
-    string group;             //  heading the parameter is listed under
-    string name;              //  name ICCING writes (run_parameters, --print-defaults)
-    vector<string> aliases;   //  other names accepted when reading a config
-    variant<string IO::*, int IO::*, double IO::*> target;
-    string default_value;     //  written like a config value
-    string description;
-    vector<string> allowed = {};  //  allowed values in a config file; empty: any of the type
+    std::string group;             //  heading the parameter is listed under
+    std::string name;              //  name ICCING writes (run_parameters, --print-defaults)
+    std::vector<std::string> aliases;   //  other names accepted when reading a config
+    std::variant<std::string IO::*, int IO::*, double IO::*> target;
+    std::string default_value;     //  written like a config value
+    std::string description;
+    std::vector<std::string> allowed = {};  //  allowed values in a config file; empty: any of the type
     bool unused = false;      //  still read so old configs work, but has no effect
   };
-  static const vector<ConfigParam> &ConfigTable();
-  static const ConfigParam *FindParam(const string &key);
+  static const std::vector<ConfigParam> &ConfigTable();
+  static const ConfigParam *FindParam(const std::string &key);
 
   //  Sets a parameter from its text value, checking its type and allowed values; where
   //  ("file:line") starts every error message
-  void SetParam(const ConfigParam &param, const string &value, const string &where);
+  void SetParam(const ConfigParam &param, const std::string &value, const std::string &where);
   //  A parameter's value written so that it reads back exactly ("" for an empty string)
-  string FormatValue(const ConfigParam &param) const;
+  std::string FormatValue(const ConfigParam &param) const;
   //  Reads a config file: one "name value" per line, # starts a comment
-  void ReadConfig(const string &file);
+  void ReadConfig(const std::string &file);
   //  Stops the run on values out of range or that do not work together
   void CheckConfig() const;
   //  "file:line" where each parameter was last set, by name; absent: its default
-  map<string, string> param_source;
+  std::map<std::string, std::string> param_source;
 
   IO();  //  Every parameter at its default
 
   //  File variables
-  string trento_input_dir;
-  string quark_input_file;
-  string eos_file;
-  string background_attractor_file;
-  string greens_functions_file;
-  string output_dir;
+  std::string trento_input_dir;
+  std::string quark_input_file;
+  std::string eos_file;
+  std::string background_attractor_file;
+  std::string greens_functions_file;
+  std::string output_dir;
   int input_type; //  Type of input: 0 = Full Density Grid, 1 = Sparse Density Grid
   int output_type;  // Type of output: 0 = Full Density Grids, 1 = Sparse Density Grids
   int seed_;
 
-  string test_;
-  string sub_test;
-  string density_profile_type;
+  std::string test_;
+  std::string sub_test;
+  std::string density_profile_type;
   int greens_evolution;
 
   //******************************************************************************************
   //  Internal Config parameters
   //******************************************************************************************
-  string event_label;
+  std::string event_label;
   int first_event;  //  First event to be read i.e. 0
   int last_event; //  Last event to be read
   int repeat_event; // How many times to repeat event
@@ -109,7 +108,7 @@ private:
   //******************************************************************************************
   //  Splitter Config parameters
   //******************************************************************************************
-  string dipole_model;  //  Future Update
+  std::string dipole_model;  //  Future Update
   double alpha_s;
   double alpha_min;
   double r_max;
@@ -128,7 +127,7 @@ private:
   double down_chop;
   double strange_chop;
   double charm_chop;
-  vector<SplineSet> eos_interped;
+  std::vector<SplineSet> eos_interped;
   double eos_max_entropy = 0.0;  //  Largest entropy density in the EOS table
 
   //******************************************************************************************
@@ -150,8 +149,8 @@ private:
   double tau_0; //  EOS, Event, Splitting
   double e_thresh; // Splitting and event
   double freezeout_thresh;
-  string charge_type; //  Flag for tracking BSQ or UDS charges
-  string eccentricity_type;
+  std::string charge_type; //  Flag for tracking BSQ or UDS charges
+  std::string eccentricity_type;
 
   int tracked_charge = 0;
   int current_event = 0;  //  Tracks what event is being handled
@@ -164,7 +163,7 @@ private:
 //  Internal Functions
 //##########################################################################################
   // Convert event input to energy
-  void ConvertEvent(vector<vector<double>> &input, double &total);
+  void ConvertEvent(std::vector<std::vector<double>> &input, double &total);
 
   //  One point of a sparse grid file, with its position converted to grid indices
   struct SparsePoint
@@ -177,23 +176,23 @@ private:
   //  Read a sparse grid file (one header line, then "y x value" per line, as TRENTo's
   //  write_sparse_file writes them); every point must lie on the grid_size x grid_size
   //  ICCING grid
-  vector<SparsePoint> ReadSparseGrid(const string &path, const string &what, int grid_size);
+  std::vector<SparsePoint> ReadSparseGrid(const std::string &path, const std::string &what, int grid_size);
 
   //  Read a full grid file (one header line, then one grid row per line: row i holds the
   //  values at y index i, column j the value at x index j, as TRENTo stores TR_[iy][ix]);
   //  it must fit on the
   //  grid_size x grid_size ICCING grid
-  vector<vector<double>> ReadFullGrid(const string &path, const string &what, size_t grid_size);
+  std::vector<std::vector<double>> ReadFullGrid(const std::string &path, const std::string &what, size_t grid_size);
 
   //  Definitions of possible output formats
-  void OutputConfig(string file_name);  //  Prints copy of config file to output directory for reference
-  void OutputFullDensityGrids(vector<vector<double>> &density_grid, string file_name); //  Prints full density grids with 0s
-  void OutputSparseDensityGrids(vector<vector<double>> &density_grid, string file_name);  //  Only prints valued points
-  void OutputSparseDensityGrids(vector<vector<vector<double>>> &density_grid, double tot_energy, string file_name);  //  Only prints valued points
-  void OutputEccentricities(double total_entropy, vector<vector<double>> eccentricities, string density_type, string file_name); //  Prints eccentricities
-  void OutputQuarkCounts(double total_entropy, int gluon, int up, int down, int strange, int charm, string file_name); //  Prints quark counts
-  void OutputSparseCurrentGrids(vector<vector<vector<vector<double>>>> &current_grid, vector<vector<vector<double>>> &density_grid, double tot_energy, string file_name);  //  Only prints valued points
-  void OutputSparseGluonGrids(vector<vector<vector<double>>> density_grid, int num_points, string file_name);  //  Only prints valued points
+  void OutputConfig(std::string file_name);  //  Prints copy of config file to output directory for reference
+  void OutputFullDensityGrids(std::vector<std::vector<double>> &density_grid, std::string file_name); //  Prints full density grids with 0s
+  void OutputSparseDensityGrids(std::vector<std::vector<double>> &density_grid, std::string file_name);  //  Only prints valued points
+  void OutputSparseDensityGrids(std::vector<std::vector<std::vector<double>>> &density_grid, double tot_energy, std::string file_name);  //  Only prints valued points
+  void OutputEccentricities(double total_entropy, std::vector<std::vector<double>> eccentricities, std::string density_type, std::string file_name); //  Prints eccentricities
+  void OutputQuarkCounts(double total_entropy, int gluon, int up, int down, int strange, int charm, std::string file_name); //  Prints quark counts
+  void OutputSparseCurrentGrids(std::vector<std::vector<std::vector<std::vector<double>>>> &current_grid, std::vector<std::vector<std::vector<double>>> &density_grid, double tot_energy, std::string file_name);  //  Only prints valued points
+  void OutputSparseGluonGrids(std::vector<std::vector<std::vector<double>>> density_grid, int num_points, std::string file_name);  //  Only prints valued points
 //__________________________________________________________________________________________
 
 public:
@@ -202,11 +201,11 @@ public:
 //##########################################################################################
 //  Basic Class Functions
 //##########################################################################################
-  IO(string configFile);  //  Class constructor, must specify path to configuration file
+  IO(std::string configFile);  //  Class constructor, must specify path to configuration file
 
   //  Writes every parameter that has an effect, with its default, description and allowed
   //  values, as a config file
-  static void PrintDefaults(ostream &out);
+  static void PrintDefaults(std::ostream &out);
 //__________________________________________________________________________________________
 
 //__________________________________________________________________________________________
@@ -220,8 +219,8 @@ public:
   // Initialize equation of state
   void InitializeEOS();
 
-  string GetOutputDir() { return output_dir;  }
-  string GetTest() { return test_;  }
+  std::string GetOutputDir() { return output_dir;  }
+  std::string GetTest() { return test_;  }
 
   //  Read single event
   Event ReadEvent(Event event_in);

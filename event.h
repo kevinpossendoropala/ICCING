@@ -22,7 +22,6 @@
 #include "mask.h"
 //__________________________________________________________________________________________
 
-using namespace std;
 
 //__________________________________________________________________________________________
 //##########################################################################################
@@ -36,7 +35,7 @@ class IO;
 //  grid cell (xcenter - radius + i, ycenter - radius + j), and the mask is size = 2*radius + 1
 //  wide. Returns {i_min, j_min, i_max, j_max} (max exclusive), clipped so the cells stay on
 //  the grid; i_max - i_min < size means the grid edge cuts the mask.
-vector<int> IntegrationBounds(int size, double radius, double xcenter, double ycenter, double cells);
+std::vector<int> IntegrationBounds(int size, double radius, double xcenter, double ycenter, double cells);
 
 class Event
 {
@@ -54,7 +53,7 @@ private:
   double tau_0;
   double e_thresh;
   int grid_points;
-  string test_;
+  std::string test_;
   int greens_evolution;
   double up_chop;
   double down_chop;
@@ -62,25 +61,25 @@ private:
   double charm_chop;
   double perturbative_regime;
   double max_charge_to_energy;  //  largest |rho_X|/e (1/GeV) a quark pair may leave in a cell; 0 = no limit
-  string output_dir;
-  uniform_int_distribution<int> get_grid_point;
-  string eccentricity_type;
+  std::string output_dir;
+  std::uniform_int_distribution<int> get_grid_point;
+  std::string eccentricity_type;
   //__________________________________________________________________________________________
 
   //__________________________________________________________________________________________
   //##########################################################################################
   //  Density Grids
   //##########################################################################################
-  vector<vector<double>> initial_energy;  //  Input Energy density
-  vector<vector<double>> t_a; //  Target Input Energy density
-  vector<vector<double>> t_b; //  Projectile Input Energy density
-  vector<vector<vector<double>>> density; //  ICCING densities: 0(gluon), 1(baryon), 2(em_charge), 3(strange), 4(charm)
+  std::vector<std::vector<double>> initial_energy;  //  Input Energy density
+  std::vector<std::vector<double>> t_a; //  Target Input Energy density
+  std::vector<std::vector<double>> t_b; //  Projectile Input Energy density
+  std::vector<std::vector<std::vector<double>>> density; //  ICCING densities: 0(gluon), 1(baryon), 2(em_charge), 3(strange), 4(charm)
   Mask gluon_dist = Mask("", 0.0, 0.0, 0.0);  //  Sample from initial_energy for ICCING algorithm
   Mask quark_dist = Mask("", 0.0, 0.0, 0.0); //  Projectile Input Energy density
-  vector<vector<int>> valued_points;
-  vector<vector<double>> initial_eccentricities;
-  vector<vector<vector<double>>> eccentricities;
-  vector<vector<vector<double>>> estimator_integrals;
+  std::vector<std::vector<int>> valued_points;
+  std::vector<std::vector<double>> initial_eccentricities;
+  std::vector<std::vector<std::vector<double>>> eccentricities;
+  std::vector<std::vector<std::vector<double>>> estimator_integrals;
   Eccentricity ecc;
   int number_gluon = 0;
   int number_up = 0;
@@ -103,14 +102,14 @@ private:
   //  Greens Functions
   //##########################################################################################
   GreensFunctions evolution;
-  vector<vector<double>> w_tilde;
+  std::vector<std::vector<double>> w_tilde;
   double tau_hydro;
   double eta_over_s;
   double omega_tilde;
   double greens_rad;
-  vector<vector<double>> initial_energy_backup;  //  Input Energy density backup for use with greens functions
-  vector<vector<double>> final_energy_backup;  //  Final Energy density backup for use with greens functions
-  vector<vector<vector<vector<double>>>> momentum; //  Momentum Information form Greens Functions: 0(gluon), 1(baryon), 2(em_charge), 3(strange), 4(charm)
+  std::vector<std::vector<double>> initial_energy_backup;  //  Input Energy density backup for use with greens functions
+  std::vector<std::vector<double>> final_energy_backup;  //  Final Energy density backup for use with greens functions
+  std::vector<std::vector<std::vector<std::vector<double>>>> momentum; //  Momentum Information form Greens Functions: 0(gluon), 1(baryon), 2(em_charge), 3(strange), 4(charm)
   //__________________________________________________________________________________________
 
   //__________________________________________________________________________________________
@@ -130,12 +129,12 @@ private:
   double GetQs();
 
   //  Calculate energy of all possible gluons
-  vector<vector<vector<double>>> GetAllGlue();
-  vector<vector<double>> GetAllQs();
+  std::vector<std::vector<std::vector<double>>> GetAllGlue();
+  std::vector<std::vector<double>> GetAllQs();
   int GetMaskPoints();
 
   //  IntegrationBounds (below) on this event's grid
-  vector<int> GetIntegrationBounds(int size, double radius, double xcenter, double ycenter);
+  std::vector<int> GetIntegrationBounds(int size, double radius, double xcenter, double ycenter);
 
   //  Subtracts energy from initial_energy and adds it to density[0]
   void UpdateEnergy(double ratio);
@@ -151,12 +150,12 @@ private:
 
   //  Every cell change a quark pair makes to the density grids, in the order they are
   //  applied (with Green's functions: the gluon's energy is taken back first, cell by cell)
-  vector<CellDeposit> PairDeposits(Quarks &quark_density, int quark_x, int quark_y,
-                                   int antiquark_x, int antiquark_y, const vector<int> &quark_bounds);
+  std::vector<CellDeposit> PairDeposits(Quarks &quark_density, int quark_x, int quark_y,
+                                   int antiquark_x, int antiquark_y, const std::vector<int> &quark_bounds);
 
   //  Would the pair raise some |rho_X| above max_charge_to_energy times the energy of a cell?
-  bool ExceedsChargeToEnergy(const vector<CellDeposit> &deposits, double fraction,
-                             const vector<int> &gluon_bounds);
+  bool ExceedsChargeToEnergy(const std::vector<CellDeposit> &deposits, double fraction,
+                             const std::vector<int> &gluon_bounds);
   //__________________________________________________________________________________________
 
 public:

@@ -20,7 +20,6 @@
 #include "correlation.h"
 //__________________________________________________________________________________________
 
-using namespace std;
 
 //__________________________________________________________________________________________
 //##########################################################################################
@@ -44,7 +43,7 @@ private:
   //##########################################################################################
   //  Splitter Parameters
   //##########################################################################################
-	vector<vector<SplineSet>> flavor_chemistry;  //  flavor_chemistry[Qs(GeV)][quark_prob] quark_prob: 0 = Qs, 1 = up, 2 = down ...
+	std::vector<std::vector<SplineSet>> flavor_chemistry;  //  flavor_chemistry[Qs(GeV)][quark_prob] quark_prob: 0 = Qs, 1 = up, 2 = down ...
 	int charge_type;
 	double alpha_s;
 	double alpha_min;
@@ -56,9 +55,9 @@ private:
 	double down_chem;
 	double strange_chem;
 	double charm_chem;
-	string test_;
-	string sub_test;
-	string output_dir;
+	std::string test_;
+	std::string sub_test;
+	std::string output_dir;
 
 	Correlator Model_Correlator = Correlator("", 0.0, 0.0);
 	//__________________________________________________________________________________________
@@ -74,7 +73,7 @@ private:
 	Charge RollFlavor(double Qs);
 
 	//  Sample location and momentum fraction of quark pair
-	vector<double> RollLocation(double mass, double Qs);
+	std::vector<double> RollLocation(double mass, double Qs);
 
 	//  Splitter Copy Function
 	void CopySplitter(const Splitter &e);

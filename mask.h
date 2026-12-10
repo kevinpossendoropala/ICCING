@@ -10,7 +10,6 @@
 #include <vector>
 //__________________________________________________________________________________________
 
-using namespace std;
 
 class IO;
 
@@ -21,13 +20,13 @@ private:
   //##########################################################################################
   //  Mask Parameters
   //##########################################################################################
-  string mask_type;
+  std::string mask_type;
 
   double dist_rad;
   double grid_step;
   double tau_;
 
-  vector<vector<double>> dist_mask;  //  Sample from initial_energy for ICCING algorithm
+  std::vector<std::vector<double>> dist_mask;  //  Sample from initial_energy for ICCING algorithm
   //__________________________________________________________________________________________
 
   //__________________________________________________________________________________________
@@ -48,7 +47,7 @@ public:
   //##########################################################################################
   //  Basic Class Functions
   //##########################################################################################
-  Mask(string type, double rad, double gridstep, double tau);  // Class Constructor
+  Mask(std::string type, double rad, double gridstep, double tau);  // Class Constructor
   ~Mask();  //  Class Destructor
 
   Mask(const Mask &original); //  Implicit copy function, newIOObject(oldIOObject)

@@ -11,10 +11,10 @@ TEST(ReadTable, SkipsHeaderAndBlankLines)
   ScratchDir dir;
   WriteFile(dir / "table.dat", "first line is a header\n1 2 3\n\n4 5.5 -6e-3 7\n   \n");
 
-  const vector<vector<double>> rows = ReadTable(dir / "table.dat", "test table", 3, 1);
+  const std::vector<std::vector<double>> rows = ReadTable(dir / "table.dat", "test table", 3, 1);
   ASSERT_EQ(rows.size(), 2u);
-  EXPECT_EQ(rows[0], (vector<double>{1, 2, 3}));
-  EXPECT_EQ(rows[1], (vector<double>{4, 5.5, -6e-3, 7}));
+  EXPECT_EQ(rows[0], (std::vector<double>{1, 2, 3}));
+  EXPECT_EQ(rows[1], (std::vector<double>{4, 5.5, -6e-3, 7}));
 }
 
 TEST(ReadTable, MissingFileStops)
@@ -42,9 +42,9 @@ TEST(ReadTable, ShortRowStops)
 
 TEST(CubicSpline, ReproducesAStraightLine)
 {
-  vector<double> x = {1, 2, 3, 4, 5};
-  vector<double> y = {3, 5, 7, 9, 11};  //  2x + 1
-  const vector<SplineSet> spline = CubicSpline(x, y);
+  std::vector<double> x = {1, 2, 3, 4, 5};
+  std::vector<double> y = {3, 5, 7, 9, 11};  //  2x + 1
+  const std::vector<SplineSet> spline = CubicSpline(x, y);
 
   ASSERT_EQ(spline.size(), 4u);  //  one piece per interval
   for (const SplineSet &piece : spline)
@@ -58,13 +58,13 @@ TEST(CubicSpline, ReproducesAStraightLine)
 
 TEST(CubicSpline, PassesThroughTheKnotsAndIsNatural)
 {
-  vector<double> x, y;
+  std::vector<double> x, y;
   for (int i = 1; i <= 8; i++)
   {
     x.push_back(0.5*i);
     y.push_back(exp(-x.back())*sin(3*x.back()));
   }
-  const vector<SplineSet> spline = CubicSpline(x, y);
+  const std::vector<SplineSet> spline = CubicSpline(x, y);
 
   for (size_t i = 0; i + 1 < x.size(); i++)
   {
@@ -80,9 +80,9 @@ TEST(CubicSpline, PassesThroughTheKnotsAndIsNatural)
 
 TEST(FindRange, PicksThePieceWhoseKnotIsTheLargestBelowTheValue)
 {
-  vector<double> x = {1, 2, 3, 4};
-  vector<double> y = {1, 4, 9, 16};
-  const vector<SplineSet> spline = CubicSpline(x, y);
+  std::vector<double> x = {1, 2, 3, 4};
+  std::vector<double> y = {1, 4, 9, 16};
+  const std::vector<SplineSet> spline = CubicSpline(x, y);
 
   EXPECT_EQ(FindRange(spline, 1.5).x, 1);
   EXPECT_EQ(FindRange(spline, 2.5).x, 2);

@@ -11,7 +11,6 @@
 #include <vector>
 //__________________________________________________________________________________________
 
-using namespace std;
 
 //##########################################################################################
 //  Explaination of calculation and functions provided on group wiki at
@@ -31,10 +30,10 @@ private:
 
 
   //  Sparse density array, includes all densities, sparse array makes calculation faster
-  vector<vector<double>> sparse_density;
+  std::vector<std::vector<double>> sparse_density;
 
-  vector<double> charge_x_center_of_mass;
-  vector<double> charge_y_center_of_mass;
+  std::vector<double> charge_x_center_of_mass;
+  std::vector<double> charge_y_center_of_mass;
 //__________________________________________________________________________________________
 
 //__________________________________________________________________________________________
@@ -45,12 +44,12 @@ private:
   void CopyEccentricity(const Eccentricity &e);
 
   //  Calculate eccentricity
-  vector<double> StandardCalculation(string density_type, int m, int n);
+  std::vector<double> StandardCalculation(std::string density_type, int m, int n);
 
-  vector<double> EstimatorIntegrals(string density_type, int m, int n);
+  std::vector<double> EstimatorIntegrals(std::string density_type, int m, int n);
 
   //  Calculate eccentricities, seperating positive and negative density values
-  vector<double> NewCalculation(string density_type, int m, int n, string reference_point);
+  std::vector<double> NewCalculation(std::string density_type, int m, int n, std::string reference_point);
 //__________________________________________________________________________________________
 
 public:
@@ -71,12 +70,12 @@ public:
 //  Eccentricity Specific Functions
 //##########################################################################################
   //  Calculate All eccentricities for given event
-  vector<vector<vector<double>>> CalculateEccentricities(int grid_max, double grid_step, string reference_point, vector<vector<vector<double>>> density);
+  std::vector<std::vector<std::vector<double>>> CalculateEccentricities(int grid_max, double grid_step, std::string reference_point, std::vector<std::vector<std::vector<double>>> density);
 
-  vector<vector<vector<double>>> CalculateEstimatorIntegrals(int grid_max, double grid_step, vector<vector<vector<double>>> density);
+  std::vector<std::vector<std::vector<double>>> CalculateEstimatorIntegrals(int grid_max, double grid_step, std::vector<std::vector<std::vector<double>>> density);
 
   //  Calculate initial state eccentricities for given event
-  vector<vector<double>> CalculateInitialEccentricities(int grid_max, double grid_step, vector<vector<double>> initial_energy);
+  std::vector<std::vector<double>> CalculateInitialEccentricities(int grid_max, double grid_step, std::vector<std::vector<double>> initial_energy);
 
   //  Clean class
   void CleanEccentricity();

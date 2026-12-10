@@ -25,7 +25,6 @@
 
 //__________________________________________________________________________________________
 
-using namespace std;
 
 class GreensFunctions
 {
@@ -34,8 +33,8 @@ private:
   //##########################################################################################
   //  GreensFunctions Input Parameters
   //##########################################################################################
-  string background_attractor_file;
-  string greens_functions_file;
+  std::string background_attractor_file;
+  std::string greens_functions_file;
 
   int background_points;
   int greens_functions_points;
@@ -98,7 +97,7 @@ public:
   //  Basic Class Functions
   //##########################################################################################
   GreensFunctions();
-  GreensFunctions(string backgroundAttractorFile, string greensFunctionsFile, int backgroundPoints, int greensFunctionsPoints, int greensFunctionsChuncks, double cInfinity, double etaOverS, double tauHydro);  // Class Constructor
+  GreensFunctions(std::string backgroundAttractorFile, std::string greensFunctionsFile, int backgroundPoints, int greensFunctionsPoints, int greensFunctionsChuncks, double cInfinity, double etaOverS, double tauHydro);  // Class Constructor
   ~GreensFunctions(); //  Class Destructor
 
   GreensFunctions(const GreensFunctions &original); //  Implicit copy function, newIOObject(oldIOObject)
