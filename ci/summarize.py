@@ -151,19 +151,42 @@ def table(header, rows):
     return out
 
 
+def is_known_issue(name):
+    """A known-issue test: GoogleTest suite KnownIssue, or a CTest test named known_issue.*.
+
+    ``ctest -L quarantine`` also runs the tests whose output a known-issue test reads
+    (FIXTURES_REQUIRED), such as modes.uniform; those are set-up runs, not known issues.
+    """
+    return name.startswith(("KnownIssue.", "known_issue."))
+
+
 def render_known_issues(run):
     """Known issues: tests that document reported problems and are expected to fail."""
     out = ["### Known issues (not blocking)", ""]
-    if run.total == 0:
+    failed = [name for name, _ in run.failures]
+    rows = [(name, "failing, as documented") for name in failed if is_known_issue(name)]
+    rows += [
+        (name, "**passes now: move it out of the KnownIssue suite**")
+        for name in run.passed
+        if is_known_issue(name)
+    ]
+    if not rows:
         return out + ["No known-issue tests ran.", ""]
     out.append(
         "These tests document problems that were reported and are not fixed yet; "
         "they are expected to fail."
     )
     out.append("")
-    rows = [(name, "failing, as documented") for name, _ in run.failures]
-    rows += [(name, "**passes now: move it out of the KnownIssue suite**") for name in run.passed]
     out += table(("test", "status"), rows)
+    setup = [(name, "passed") for name in run.passed if not is_known_issue(name)]
+    setup += [(name, "**failed**") for name in failed if not is_known_issue(name)]
+    if setup:
+        out.append("")
+        out.append(
+            "Also run, because known-issue tests read their output: "
+            + ", ".join("`%s` (%s)" % (name, status) for name, status in setup)
+            + "."
+        )
     return out + [""]
 
 
