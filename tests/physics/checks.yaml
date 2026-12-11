@@ -1,0 +1,58 @@
+# Physics checks of ICCING (tests/physics/README.md). Every run is examples/iccing.conf on
+# the example event, with the parameters listed here changed.
+
+greens: &greens
+  background_attractor_file: Greens_Function/BackgroundAttractorRTA.txt
+  greens_functions_file: Greens_Function/GreensFunctionsRTA_New.txt
+  greens_functions_points: 128
+  greens_functions_chunks: 400
+  c_infinity: 0.8846609
+  eta_over_s: 0.047
+  tau_hydro: 1.0
+
+checks:
+  null_runs:
+    kind: "null"
+    about: >-
+      Runs in which no gluon can split. The output energy must equal the input in every cell,
+      and no charge may appear: exact, so a difference fails the check.
+    runs:
+      e_thresh_above_every_gluon: {e_thresh: 1e30}
+      alpha_s_zero: {alpha_s: 0}
+
+  conservation:
+    kind: conservation
+    about: >-
+      Total energy and net baryon number, strangeness and electric charge over the grid, for
+      each quark profile and each evolution mode. Quarks come in pairs, so the net charges
+      should vanish; energy is conserved by construction only without the Green's-function
+      evolution and with a normalised profile.
+    runs:
+      gaussian: {density_profile_type: Gaussian}
+      kernel: {density_profile_type: Kernel}
+      uniform: {density_profile_type: Uniform}
+      greens_evolution_1: {greens_evolution: 1, <<: *greens}
+      greens_evolution_2: {greens_evolution: 2, density_profile_type: Greens, <<: *greens}
+
+  multiplicities:
+    kind: multiplicities
+    about: >-
+      With fixed splitting probabilities (u 0.10, d 0.07, s 0.05) and no pair rejected, the
+      numbers of gluons kept and of u, d and s pairs made are multinomial.
+    repeat_event: 199
+    config: {up_chem: 0.10, down_chem: 0.07, strange_chem: 0.05, charm_chem: 0, perturbative_regime: 1}
+
+  correlation:
+    kind: correlation
+    about: >-
+      The pair separation r and momentum fraction alpha are drawn by rejection from the GBW
+      correlation function. The diagnostic run writes 100,000 accepted pairs; their
+      histogram is compared with the function itself, computed here.
+    bins_r: 20
+    bins_alpha: 10
+
+  eccentricities:
+    kind: eccentricities
+    about: >-
+      The eccentricities epsilon_2..5 that ICCING writes for the input and the output energy
+      density, recomputed here from the grids it writes.
