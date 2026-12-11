@@ -10,3 +10,7 @@ bin/*.o
 
 # Output of the example (build/iccing examples/iccing.conf)
 examples/output/
+
+# Python
+__pycache__/
+.ruff_cache/

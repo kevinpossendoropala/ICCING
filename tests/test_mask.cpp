@@ -77,9 +77,10 @@ TEST(Mask, UniformIsADiscOfOnes)
 //  Known issue, left as it is because fixing it changes every output: the disc of the Uniform,
 //  Gaussian and Greens masks keeps the cells with |j| <= round(sqrt(r^2 - i^2)), which rounds
 //  in j only. At r = 5 (0.5 fm on a 0.1 fm grid) it has 89 cells instead of 81, and the
-//  extra ones sit at |j| = 5: the disc is longer along the second index (y). Enable this
-//  test with the fix.
-TEST(Mask, DISABLED_DiscIsSymmetricUnderSwappingXAndY)
+//  extra ones sit at |j| = 5: the disc is longer along the second index (y). A test of the
+//  suite KnownIssue runs with the label "quarantine" and does not block; rename the suite
+//  with the fix.
+TEST(KnownIssue, MaskDiscIsSymmetricUnderSwappingXAndY)
 {
   for (const char *type : {"Uniform", "Gaussian", "Greens"})
   {

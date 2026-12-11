@@ -5,6 +5,14 @@
 #   cli      the command line: options, and errors that must stop the run
 #   example  examples/iccing.conf: runs, repeats, conserves energy and charge, and matches
 #            the reference outputs in tests/reference/example
+#   modes    the example event with other settings (Green's functions, profiles, outputs):
+#            the run must end without an error
+#   quarantine  known issues: reported, not fixed, expected to fail (never blocking)
+#   python   pytest on tests/python
+
+if(CMAKE_VERSION VERSION_LESS 3.22)
+  message(FATAL_ERROR "ICCING_BUILD_TESTS needs CMake >= 3.22 (gtest_discover_tests TEST_FILTER)")
+endif()
 
 #------------------------------------------------------------------------------
 # GoogleTest: an installed one, else downloaded
@@ -39,7 +47,13 @@ target_link_libraries(iccing_unit_tests PRIVATE iccing_core iccing_options GTest
 # GSL may come linked to OpenBLAS, which starts a thread per core when it is loaded: on a
 # many-core node, tests run in parallel then fail to create threads
 set(test_environment OPENBLAS_NUM_THREADS=1)
-gtest_discover_tests(iccing_unit_tests PROPERTIES LABELS unit ENVIRONMENT ${test_environment})
+# A TEST of the suite "KnownIssue" states what is expected where the code does something
+# else: a problem that is reported and not fixed. It gets the label "quarantine", so it runs
+# and is shown without blocking (ctest -LE quarantine / ctest -L quarantine).
+gtest_discover_tests(iccing_unit_tests TEST_FILTER "-KnownIssue.*"
+                     PROPERTIES LABELS unit ENVIRONMENT ${test_environment})
+gtest_discover_tests(iccing_unit_tests TEST_FILTER "KnownIssue.*"
+                     PROPERTIES LABELS quarantine ENVIRONMENT ${test_environment})
 
 #------------------------------------------------------------------------------
 # Command line
@@ -122,3 +136,87 @@ set_tests_properties(example.run1 example.run2 example.reproducible example.cons
                      example.reference
                      PROPERTIES LABELS example ENVIRONMENT "${test_environment};OMP_NUM_THREADS=1"
                      TIMEOUT 300)
+
+#------------------------------------------------------------------------------
+# Other settings on the example event: each must run to the end
+#------------------------------------------------------------------------------
+set(greens_settings
+  "background_attractor_file Greens_Function/BackgroundAttractorRTA.txt"
+  "greens_functions_file Greens_Function/GreensFunctionsRTA_New.txt"
+  "greens_functions_points 128" "greens_functions_chunks 400"
+  "c_infinity 0.8846609" "eta_over_s 0.047" "tau_hydro 1.0")
+
+# iccing_mode_test(<name> <config line>...): examples/iccing.conf with these lines added
+# (a later line replaces an earlier one), output in the build tree
+function(iccing_mode_test name)
+  string(REGEX REPLACE "(^|\n)output_dir[^\n]*" "\\1output_dir \"${example_dir}/${name}\""
+         config "${example_text}")
+  foreach(line ${ARGN})
+    string(REGEX MATCH "^[^ ]+" key "${line}")
+    string(REGEX REPLACE "(^|\n)${key} [^\n]*" "\\1" config "${config}")
+    string(APPEND config "\n${line}")
+  endforeach()
+  file(WRITE ${example_dir}/${name}.conf "${config}\n")
+  add_test(NAME modes.${name}
+           COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:iccing> -DARG=${example_dir}/${name}.conf
+                   -DWORKDIR=${PROJECT_SOURCE_DIR} -DCLEAN=${example_dir}/${name} -P ${run_script})
+  set_tests_properties(modes.${name} PROPERTIES LABELS modes TIMEOUT 300
+                       ENVIRONMENT "${test_environment};OMP_NUM_THREADS=1"
+                       FIXTURES_SETUP mode_${name})
+endfunction()
+
+iccing_mode_test(greens_evolution_1 "greens_evolution 1" ${greens_settings})
+iccing_mode_test(greens_evolution_2 "greens_evolution 2" "density_profile_type Greens" ${greens_settings})
+iccing_mode_test(gaussian "density_profile_type Gaussian")
+iccing_mode_test(uniform "density_profile_type Uniform")
+iccing_mode_test(uds "charge_type UDS")
+iccing_mode_test(full_grid_output "output_type 0")
+iccing_mode_test(repeat_event "repeat_event 1")
+iccing_mode_test(charge_limit "max_charge_to_energy 1")
+iccing_mode_test(mv_dipole "dipole_model MV" "quark_input_file Input/MV_Chemistry_1MeV.dat")
+iccing_mode_test(eccentricity_coc "eccentricity_type COC")
+iccing_mode_test(fixed_chemistry "up_chem 0.1" "down_chem 0.07" "strange_chem 0.05" "perturbative_regime 1")
+
+# Known issue: GreensFunctions never frees its spline tables and accelerators, so a build with
+# the address sanitizer reports leaks in every run that loads them. In such a build these two
+# runs carry the label quarantine as well (they still pass in a normal build).
+if(ICCING_SANITIZE MATCHES "address|leak")
+  set_tests_properties(modes.greens_evolution_1 modes.greens_evolution_2
+                       PROPERTIES LABELS "modes;quarantine")
+endif()
+
+# Known issues on whole runs (label quarantine: expected to fail, never blocking).
+# - A Uniform quark profile is a disc of ones, not a normalised profile: each quark deposits
+#   its charge times the number of cells of the disc, and the total energy changes (3.7% here).
+# - With greens_evolution 2 the quark and the antiquark of a pair are spread with Green's
+#   functions at different w-tilde, so the net charge does not cancel to rounding (3e-6 here,
+#   against 3e-8 without).
+add_test(NAME known_issue.uniform_profile_conserves_energy
+         COMMAND iccing_check conservation ${example_dir}/uniform 0)
+set_tests_properties(known_issue.uniform_profile_conserves_energy PROPERTIES
+                     FIXTURES_REQUIRED mode_uniform LABELS quarantine)
+add_test(NAME known_issue.greens_evolution_2_net_charge_is_zero
+         COMMAND iccing_check conservation ${example_dir}/greens_evolution_2 0)
+set_tests_properties(known_issue.greens_evolution_2_net_charge_is_zero PROPERTIES
+                     FIXTURES_REQUIRED mode_greens_evolution_2 LABELS quarantine)
+
+#------------------------------------------------------------------------------
+# pytest on tests/python (skipped, with a message, without Python or pytest)
+#------------------------------------------------------------------------------
+set(Python3_FIND_STRATEGY LOCATION)
+set(Python3_FIND_VIRTUALENV STANDARD)
+set(Python3_FIND_UNVERSIONED_NAMES FIRST)
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND)
+  execute_process(COMMAND ${Python3_EXECUTABLE} -c "import pytest, numpy, scipy, yaml"
+                  RESULT_VARIABLE python_modules_missing OUTPUT_QUIET ERROR_QUIET)
+endif()
+if(NOT Python3_FOUND OR python_modules_missing)
+  message(STATUS "Python with pytest, numpy, scipy and PyYAML not found: the Python tests are not registered")
+else()
+  add_test(NAME python_tests
+           COMMAND ${Python3_EXECUTABLE} -m pytest ${CMAKE_CURRENT_SOURCE_DIR}/python -q -p no:cacheprovider
+           WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+  set_tests_properties(python_tests PROPERTIES LABELS python TIMEOUT 600
+                       ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
+endif()
